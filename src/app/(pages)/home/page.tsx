@@ -1,17 +1,16 @@
 import HomepageClient from './HomepageClient'
 import { getSocialLinks } from '@/actions/social-links'
+import ReadingPage from '@/components/solar/ReadingPage'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Page() {
-  const { github, linkedin, email, resume } = await getSocialLinks()
+  const links = await getSocialLinks()
 
   return (
-    <HomepageClient
-      github={github}
-      linkedin={linkedin}
-      email={email}
-      resume={resume}
-    />
+    <main>
+      <HomepageClient links={links} />
+      <ReadingPage links={links} />
+    </main>
   )
 }

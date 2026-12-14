@@ -23,9 +23,9 @@
     --popover-foreground:     #FFFFFF;
     --primary:                #FFFFFF;
     --primary-foreground:     #000000;
-    --secondary:              #888888;
+    --secondary:              #B4B4B4;
     --secondary-foreground:   #FFFFFF;
-    --muted:                  #666666;
+    --muted:                  #8C8C8C;
     --muted-foreground:       #888888;
     --accent:                 #888888;
     --accent-foreground:      #FFFFFF;
@@ -52,9 +52,9 @@
     --popover-foreground:     #000000;
     --primary:                #000000;
     --primary-foreground:     #F5F5F0;
-    --secondary:              #666666;
+    --secondary:              #444444;
     --secondary-foreground:   #F5F5F0;
-    --muted:                  #777777;
+    --muted:                  #5F5F5F;
     --muted-foreground:       #666666;
     --accent:                 #666666;
     --accent-foreground:      #F5F5F0;
@@ -74,7 +74,8 @@
     font-family: var(--sans);
     font-weight: 400;
     line-height: 1.6;
-    overflow: hidden;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
   }
   ::selection {
     background: var(--primary);

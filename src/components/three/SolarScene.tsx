@@ -1,56 +1,41 @@
 'use client'
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import {
   CSS2DObject,
   CSS2DRenderer,
 } from 'three/examples/jsm/renderers/CSS2DRenderer.js'
 import gsap from 'gsap'
-import { CAMERA_FOV, PLANETS, SUN_SIZE } from '@/constants/solarSystem'
+import {
+  CAMERA_FOV,
+  PLANETS,
+  SUN_SIZE,
+  type SectionId,
+} from '@/constants/solarSystem'
 
 // Top-down orbit view — camera elevated on Y axis with slight forward tilt
 const CAM_DEFAULT = { x: 0, y: 18, z: 6 }
 const PARALLAX = [0.02, 0.06, 0.12] as const
 
-export interface SolarSceneHandle {
-  zoomToPlanet: (id: string) => void
-  zoomOut: () => void
-}
-
 interface Props {
-  onPlanetEntered: (id: string) => void
-  onPlanetExited: () => void
+  section: SectionId | null
+  onOpen: (id: SectionId) => void
 }
 
-const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
-  { onPlanetEntered, onPlanetExited },
-  ref,
-) {
+export default function SolarScene({ section, onOpen }: Props) {
   const mountRef = useRef<HTMLDivElement>(null)
+  const onOpenRef = useRef(onOpen)
+  const flyRef = useRef<((id: SectionId | null) => void) | null>(null)
 
-  const cbRef = useRef({ onPlanetEntered, onPlanetExited })
   useEffect(() => {
-    cbRef.current = { onPlanetEntered, onPlanetExited }
-  }, [onPlanetEntered, onPlanetExited])
-
-  const zoomRef = useRef<{
-    to: ((id: string) => void) | null
-    out: (() => void) | null
-  }>({
-    to: null,
-    out: null,
-  })
-
-  useImperativeHandle(ref, () => ({
-    zoomToPlanet: (id) => zoomRef.current.to?.(id),
-    zoomOut: () => zoomRef.current.out?.(),
-  }))
+    onOpenRef.current = onOpen
+  }, [onOpen])
 
   useEffect(() => {
     const mount = mountRef.current
     if (!mount) return
-    const zoom = zoomRef.current
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     // ── Scene ────────────────────────────────────────────────────────────
     const scene = new THREE.Scene()
@@ -127,7 +112,7 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
       side: THREE.BackSide,
     })
     scene.add(
-      new THREE.Mesh(new THREE.SphereGeometry(SUN_SIZE * 2.5, 16, 16), haloMat),
+      new THREE.Mesh(new THREE.SphereGeometry(SUN_SIZE * 2.5, 48, 48), haloMat),
     )
 
     // ── Orbit rings ──────────────────────────────────────────────────────
@@ -150,18 +135,18 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
     // ── Planets + CSS2D section name labels ───────────────────────────────
     type PE = {
       mesh: THREE.Mesh
-      id: string
+      id: SectionId
       angle: number
       speed: number
       r: number
       size: number
     }
     const planets: PE[] = []
-    const meshById = new Map<string, THREE.Mesh>()
+    const meshById = new Map<SectionId, THREE.Mesh>()
 
     PLANETS.forEach((p) => {
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(p.size, 24, 24),
+        new THREE.SphereGeometry(p.size, 48, 32),
         new THREE.MeshStandardMaterial({
           color: p.color,
           metalness: 0.1,
@@ -174,21 +159,44 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
       meshById.set(p.id, mesh)
 
       // Earth — blue atmosphere halo
-      if (p.id === '01') {
-        mesh.add(new THREE.Mesh(
-          new THREE.SphereGeometry(p.size * 1.14, 24, 24),
-          new THREE.MeshBasicMaterial({ color: 0x4A90D9, transparent: true, opacity: 0.22, side: THREE.BackSide }),
-        ))
+      if (p.id === 'what-i-do') {
+        mesh.add(
+          new THREE.Mesh(
+            new THREE.SphereGeometry(p.size * 1.14, 24, 24),
+            new THREE.MeshBasicMaterial({
+              color: 0x4a90d9,
+              transparent: true,
+              opacity: 0.22,
+              side: THREE.BackSide,
+            }),
+          ),
+        )
       }
 
       // Jupiter — procedural horizontal band texture
-      if (p.id === '03') {
+      if (p.id === 'organisation') {
         const cvs = document.createElement('canvas')
-        cvs.width = 512; cvs.height = 256
+        cvs.width = 512
+        cvs.height = 256
         const ctx = cvs.getContext('2d')!
-        const BANDS = ['#C47035','#EAB870','#C47035','#D49060','#B86030','#EECC88','#C47035','#D49060','#B86030','#EAB870','#C47035']
+        const BANDS = [
+          '#C47035',
+          '#EAB870',
+          '#C47035',
+          '#D49060',
+          '#B86030',
+          '#EECC88',
+          '#C47035',
+          '#D49060',
+          '#B86030',
+          '#EAB870',
+          '#C47035',
+        ]
         const bh = cvs.height / BANDS.length
-        BANDS.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * bh, cvs.width, bh) })
+        BANDS.forEach((c, i) => {
+          ctx.fillStyle = c
+          ctx.fillRect(0, i * bh, cvs.width, bh)
+        })
         const jupMat = mesh.material as THREE.MeshStandardMaterial
         jupMat.map = new THREE.CanvasTexture(cvs)
         jupMat.color.setHex(0xffffff)
@@ -196,21 +204,27 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
       }
 
       // Saturn — C / B / Cassini Division / A ring bands, flat in orbit plane
-      if (p.id === '04') {
+      if (p.id === 'education') {
         const RINGS = [
-          { inner: 1.50, outer: 1.70, color: 0xC0A860, opacity: 0.32 }, // C ring — faint, inner
-          { inner: 1.70, outer: 2.10, color: 0xF0E0A0, opacity: 0.88 }, // B ring — brightest, widest
-          { inner: 2.10, outer: 2.15, color: 0x060404, opacity: 0.94 }, // Cassini Division — dark gap
-          { inner: 2.15, outer: 2.52, color: 0xD8C080, opacity: 0.66 }, // A ring
+          { inner: 1.5, outer: 1.7, color: 0xc0a860, opacity: 0.32 }, // C ring — faint, inner
+          { inner: 1.7, outer: 2.1, color: 0xf0e0a0, opacity: 0.88 }, // B ring — brightest, widest
+          { inner: 2.1, outer: 2.15, color: 0x060404, opacity: 0.94 }, // Cassini Division — dark gap
+          { inner: 2.15, outer: 2.52, color: 0xd8c080, opacity: 0.66 }, // A ring
         ]
         RINGS.forEach(({ inner, outer, color, opacity }) => {
           const band = new THREE.Mesh(
             new THREE.RingGeometry(p.size * inner, p.size * outer, 64),
-            new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, depthWrite: false }),
+            new THREE.MeshBasicMaterial({
+              color,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity,
+              depthWrite: false,
+            }),
           )
           // Saturn's axial tilt (~27°) from orbit plane + diagonal orientation
-          band.rotation.x = 1.1   // 63° from XY → 27° from orbit plane (XZ)
-          band.rotation.z = 0.42  // diagonal lean so ring appears angled, not edge-on
+          band.rotation.x = 1.1 // 63° from XY → 27° from orbit plane (XZ)
+          band.rotation.z = 0.42 // diagonal lean so ring appears angled, not edge-on
           mesh.add(band)
         })
       }
@@ -218,16 +232,10 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
       // Label uses CSS variables — inherits theme automatically from the document
       const el = document.createElement('div')
       el.textContent = p.section
-      el.style.fontFamily = 'var(--mono)'
-      el.style.fontSize = '11px'
-      el.style.color = 'var(--secondary)'
-      el.style.letterSpacing = '0.18em'
-      el.style.textTransform = 'uppercase'
-      el.style.pointerEvents = 'none'
-      el.style.userSelect = 'none'
-      el.style.transition = 'color 0.3s'
+      el.className = 'planet-label'
       const lbl = new CSS2DObject(el)
-      lbl.position.set(0, -(p.size * 6), 0)
+      // The camera looks down, so +z is down the screen.
+      lbl.position.set(0, 0, p.size * (p.id === 'education' ? 1.7 : 1) + 0.5)
       mesh.add(lbl)
 
       planets.push({
@@ -267,68 +275,55 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
       haloMat.needsUpdate = true
     }
 
-    // ── Zoom functions ───────────────────────────────────────────────────
-    let isZooming = false
-    let hoveredPlanetId: string | null = null // paused while mouse is over it
-    let pausedPlanetId: string | null = null // paused while camera is zoomed in
+    // ── Flights ──────────────────────────────────────────────────────────
+    let hoveredPlanetId: SectionId | null = null // paused while the mouse is over it
+    let openPlanetId: SectionId | null = null // paused while the camera is at it
     const lookTarget = { x: 0, y: 0, z: 0 }
+    const view = { x: 0 } // horizontal framing, in pixels
 
-    zoom.to = (id: string) => {
-      if (isZooming) return
-      const mesh = meshById.get(id)
-      const pDef = PLANETS.find((p) => p.id === id)
-      if (!mesh || !pDef) return
-      isZooming = true
-      pausedPlanetId = id
-
-      const mPos = mesh.position.clone()
-      const outward = new THREE.Vector3(mPos.x, 0, mPos.z).normalize()
-      const offset = pDef.size * 3 + 2.5
-
-      gsap.to(camera.position, {
-        x: mPos.x + outward.x * offset,
-        y: 4.5,
-        z: mPos.z + outward.z * offset,
-        duration: 1.5,
-        ease: 'power3.inOut',
-        onComplete: () => {
-          isZooming = false
-          cbRef.current.onPlanetEntered(id)
-        },
-      })
-      gsap.to(lookTarget, {
-        x: mPos.x,
-        y: 0,
-        z: mPos.z,
-        duration: 1.5,
-        ease: 'power3.inOut',
-        onUpdate: () => camera.lookAt(lookTarget.x, lookTarget.y, lookTarget.z),
-      })
+    // Home sits right of the name; an open planet sits left of the drawer.
+    const framing = () =>
+      openPlanetId
+        ? Math.min(mount.clientWidth * 0.45, 520) / 2
+        : -mount.clientWidth * 0.16
+    const applyView = () => {
+      const { clientWidth: w, clientHeight: h } = mount
+      camera.setViewOffset(w, h, view.x, 0, w, h)
+      camera.lookAt(lookTarget.x, lookTarget.y, lookTarget.z)
     }
+    view.x = framing()
+    applyView()
 
-    zoom.out = () => {
-      if (isZooming) return
-      isZooming = true
-      gsap.to(camera.position, {
-        x: CAM_DEFAULT.x,
-        y: CAM_DEFAULT.y,
-        z: CAM_DEFAULT.z,
-        duration: 1.2,
+    flyRef.current = (id) => {
+      if (id === openPlanetId) return
+      openPlanetId = id
+      const pDef = PLANETS.find((p) => p.id === id)
+      const target = id ? meshById.get(id)?.position.clone() : undefined
+      let dest = CAM_DEFAULT
+      if (target && pDef) {
+        const out = target.clone().normalize()
+        const offset = pDef.size * 3 + 2.5
+        dest = {
+          x: target.x + out.x * offset,
+          y: 4.5,
+          z: target.z + out.z * offset,
+        }
+      }
+      // A new flight replaces the one in progress, from wherever the camera is.
+      const duration = id ? 1.5 : 1.2
+      const flight = {
+        duration: still ? 0 : duration,
         ease: 'power3.inOut',
-        onComplete: () => {
-          isZooming = false
-          pausedPlanetId = null
-          cbRef.current.onPlanetExited()
-        },
-      })
+        overwrite: true,
+      }
+      gsap.to(camera.position, { ...dest, ...flight })
       gsap.to(lookTarget, {
-        x: 0,
+        x: target?.x ?? 0,
         y: 0,
-        z: 0,
-        duration: 1.2,
-        ease: 'power3.inOut',
-        onUpdate: () => camera.lookAt(lookTarget.x, lookTarget.y, lookTarget.z),
+        z: target?.z ?? 0,
+        ...flight,
       })
+      gsap.to(view, { x: framing(), ...flight, onUpdate: applyView })
     }
 
     // ── Raycasting ───────────────────────────────────────────────────────
@@ -336,17 +331,19 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
     const m2d = new THREE.Vector2()
     const meshList = planets.map((p) => p.mesh)
 
-    const onClick = (e: MouseEvent) => {
-      if (isZooming) return
+    const planetAt = (e: MouseEvent) => {
       const rect = mount.getBoundingClientRect()
       m2d.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       m2d.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(m2d, camera)
-      const hits = raycaster.intersectObjects(meshList)
-      if (hits.length) {
-        const hit = planets.find((p) => p.mesh === hits[0].object)
-        if (hit) zoom.to?.(hit.id)
-      }
+      const hit = raycaster.intersectObjects(meshList)[0]?.object
+      // Saturn's rings and Earth's halo are children of their planet.
+      return planets.find((p) => p.mesh === hit || p.mesh === hit?.parent)
+    }
+
+    const onClick = (e: MouseEvent) => {
+      const planet = planetAt(e)
+      if (planet) onOpenRef.current(planet.id)
     }
 
     let tx = 0,
@@ -354,18 +351,9 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
     const onMouseMove = (e: MouseEvent) => {
       tx = (e.clientX - window.innerWidth / 2) / window.innerWidth
       ty = (e.clientY - window.innerHeight / 2) / window.innerHeight
-      if (!isZooming) {
-        const rect = mount.getBoundingClientRect()
-        m2d.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
-        m2d.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
-        raycaster.setFromCamera(m2d, camera)
-        const hits = raycaster.intersectObjects(meshList)
-        const hitPlanet = hits.length
-          ? planets.find((p) => p.mesh === hits[0].object)
-          : null
-        hoveredPlanetId = hitPlanet ? hitPlanet.id : null
-        mount.style.cursor = hits.length ? 'pointer' : 'default'
-      }
+      const hit = planetAt(e)
+      hoveredPlanetId = hit ? hit.id : null
+      mount.style.cursor = hit ? 'pointer' : 'default'
     }
     const onMouseLeave = () => {
       hoveredPlanetId = null
@@ -373,7 +361,7 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
 
     mount.addEventListener('click', onClick)
     mount.addEventListener('mouseleave', onMouseLeave)
-    window.addEventListener('mousemove', onMouseMove)
+    mount.addEventListener('mousemove', onMouseMove)
 
     // ── Animation loop ───────────────────────────────────────────────────
     let mx = 0,
@@ -390,7 +378,7 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
 
       // Orbit — frozen while hovered (for click accuracy) or while camera is zoomed in
       planets.forEach((p) => {
-        if (p.id !== hoveredPlanetId && p.id !== pausedPlanetId)
+        if (!still && p.id !== hoveredPlanetId && p.id !== openPlanetId)
           p.angle += p.speed * dt
         p.mesh.position.x = Math.cos(p.angle) * p.r
         p.mesh.position.z = Math.sin(p.angle) * p.r
@@ -402,7 +390,7 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
         g.position.z = -my * PARALLAX[i] * 8
       })
 
-      sun.scale.setScalar(1 + Math.sin(t * 0.001) * 0.025)
+      if (!still) sun.scale.setScalar(1 + Math.sin(t * 0.001) * 0.025)
 
       applyTheme()
       renderer.render(scene, camera)
@@ -418,12 +406,15 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
       camera.updateProjectionMatrix()
       renderer.setSize(w, h)
       labelRenderer.setSize(w, h)
+      gsap.killTweensOf(view)
+      view.x = framing()
+      applyView()
     }
     window.addEventListener('resize', onResize)
 
     return () => {
       cancelAnimationFrame(animId)
-      window.removeEventListener('mousemove', onMouseMove)
+      mount.removeEventListener('mousemove', onMouseMove)
       window.removeEventListener('resize', onResize)
       mount.removeEventListener('click', onClick)
       mount.removeEventListener('mouseleave', onMouseLeave)
@@ -432,17 +423,15 @@ const SolarScene = forwardRef<SolarSceneHandle, Props>(function SolarScene(
         mount.removeChild(renderer.domElement)
       if (mount.contains(labelRenderer.domElement))
         mount.removeChild(labelRenderer.domElement)
-      zoom.to = null
-      zoom.out = null
+      gsap.killTweensOf([camera.position, lookTarget, view])
+      flyRef.current = null
     }
   }, [])
 
-  return (
-    <div
-      ref={mountRef}
-      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%' }}
-    />
-  )
-})
+  // Declared after the scene effect, so a deep link flies on first mount.
+  useEffect(() => {
+    flyRef.current?.(section)
+  }, [section])
 
-export default SolarScene
+  return <div ref={mountRef} className="scene" aria-hidden="true" />
+}
