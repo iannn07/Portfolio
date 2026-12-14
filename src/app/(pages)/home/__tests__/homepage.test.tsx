@@ -381,6 +381,25 @@ describe('moving between sections', () => {
     await waitFor(() => expect(planets()[2]).toHaveFocus())
   })
 
+  it('focuses the panel again when one reopens while the last is leaving', async () => {
+    await renderHome()
+    await userEvent.keyboard('1{Escape}')
+    await waitFor(() => expect(planets()[0]).toHaveFocus())
+    await userEvent.keyboard('2')
+    expect(panel()).toHaveAccessibleName('Work')
+    expect(panel()).toContainElement(document.activeElement as HTMLElement)
+  })
+
+  it('keeps a section picked while the last one is still closing', async () => {
+    await renderHome()
+    await userEvent.keyboard('1')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(window, { key: '2' })
+    await new Promise((done) => setTimeout(done, 400))
+    expect(panel()).toHaveAccessibleName('Work')
+    expect(window.location.hash).toBe('#work')
+  })
+
   it('names the controls until a section has been opened', async () => {
     await renderHome()
     const hint = () => screen.queryByText(/Pick a planet, or press/)
@@ -428,5 +447,15 @@ describe('on a phone', () => {
     await close()
     await waitFor(() => expect(dialog()).toBeNull())
     expect(planets()[5]).toHaveFocus()
+  })
+})
+
+describe('without WebGL', () => {
+  it('skips the intro and shows the name', async () => {
+    document.documentElement.dataset.intro = 'waiting'
+    await renderHome()
+    await waitFor(() =>
+      expect(document.documentElement.dataset.intro).toBeUndefined(),
+    )
   })
 })

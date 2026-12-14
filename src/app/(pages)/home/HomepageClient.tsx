@@ -1,14 +1,16 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import Clock from '@/components/solar/Clock'
 import ContactLinks from '@/components/solar/ContactLinks'
 import PlanetButton from '@/components/solar/PlanetButton'
+import PlanetName from '@/components/solar/PlanetName'
 import SectionPanel from '@/components/solar/SectionPanel'
 import SolarSystem from '@/components/solar/SolarSystem'
 import ThemeToggle from '@/components/solar/ThemeToggle'
 import { PLANETS, type SectionId } from '@/constants/solarSystem'
 import { HERO } from '@/contents/portfolio'
+import { useLingering } from '@/hooks/use-lingering'
 import { useClientValue, useMediaQuery } from '@/hooks/use-client-value'
 import { useLastInput } from '@/hooks/use-last-input'
 import { useSectionHash } from '@/hooks/use-section-hash'
@@ -48,8 +50,10 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
   useEffect(() => {
     const left = lastOpen.current
     lastOpen.current = section
-    // The panel took the focus with it: return it to the planet's button.
-    if (!section && left && document.activeElement === document.body)
+    // The panel takes the focus with it: return it to the planet's button.
+    const focused = document.activeElement
+    const adrift = focused === document.body || focused?.closest('.panel')
+    if (!section && left && adrift)
       buttons.current[indexOf(left)]?.focus({ preventScroll: true })
   }, [section])
 
@@ -81,7 +85,9 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       onHover={setScenePreview}
     />
   )
-  const current = PLANETS[indexOf(section)]
+  // The drawer stays a moment to leave; a modal sheet must go at once.
+  const lingering = useLingering(section, 250)
+  const shown = phone ? section : lingering
 
   return (
     <div className="hero" data-open={section ? '' : undefined}>
@@ -92,8 +98,14 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       </div>
       <div className="hero-text">
         <h1>
-          {HERO.name[0]} <br />
-          {HERO.name[1]}
+          {HERO.name.map((line, i) => (
+            <Fragment key={line}>
+              {i > 0 && ' '}
+              <span>
+                <span>{line}</span>
+              </span>
+            </Fragment>
+          ))}
         </h1>
         <p>{HERO.role}</p>
       </div>
@@ -142,14 +154,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
             ))}
           </div>
           {system}
-          {current && (
-            <p className="planet-name" key={current.id} aria-hidden="true">
-              <span>
-                <b>{current.planet}</b>
-              </span>
-              {current.section}
-            </p>
-          )}
+          <PlanetName section={section} />
           {!section && !visited && (
             <p className="hint">
               Pick a planet, or press <kbd>1</kbd>–<kbd>6</kbd>
@@ -158,11 +163,12 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
         </>
       )}
 
-      {section && ready && (
+      {shown && ready && (
         <SectionPanel
           key={phone ? 'sheet' : 'drawer'}
-          id={section}
+          id={shown}
           phone={phone}
+          leaving={!section}
           focusOnOpen={visited}
           onClose={closeSection}
           onOpen={open}

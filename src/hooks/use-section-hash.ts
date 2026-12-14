@@ -16,7 +16,14 @@ const read = (): SectionId | null => {
 
 const changed = () => window.dispatchEvent(new Event(CHANGED))
 
+let closing = false // back() is asynchronous; a second one would leave the site
+
 function openSection(id: SectionId) {
+  if (closing) {
+    // Let the last section finish closing, or its back() would undo this one.
+    window.addEventListener('popstate', () => openSection(id), { once: true })
+    return
+  }
   const current = read()
   if (current === id) return
   // Switching sections replaces the entry, so one Back always closes the panel.
@@ -27,8 +34,6 @@ function openSection(id: SectionId) {
   } else window.history.pushState({ openedHere: true }, '', `#${id}`)
   changed()
 }
-
-let closing = false // back() is asynchronous; a second one would leave the site
 
 function closeSection() {
   if (closing || !read()) return

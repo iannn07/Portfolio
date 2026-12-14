@@ -1,6 +1,8 @@
 import gsap from 'gsap'
 import * as THREE from 'three'
 import { PLANETS } from '@/constants/solarSystem'
+import { getIntroStage } from '@/lib/intro'
+import { playIntro } from './intro'
 import {
   createLabelLayer,
   easing,
@@ -42,22 +44,27 @@ const THEMES = {
 const starVertex = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
+  uniform float uExpand; // the intro: from one point to the whole sky
   attribute float aSize;
   attribute float aPhase;
   varying float vAlpha;
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    float expand = clamp(uExpand * 1.3 - fract(aPhase * 0.159) * 0.3, 0.0, 1.0);
+    expand = 1.0 - pow(1.0 - expand, 3.0);
+    vec4 mv = modelViewMatrix * vec4(position * mix(0.0015, 1.0, expand), 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = min(aSize * uPixelRatio * 140.0 / max(-mv.z, 0.5), 30.0);
+    float size = aSize * mix(0.05, 1.0, expand);
+    gl_PointSize = min(size * uPixelRatio * 140.0 / max(-mv.z, 0.5), 30.0);
     vAlpha = 0.6 + 0.4 * sin(uTime * 1.2 + aPhase);
   }`
 const starFragment = /* glsl */ `
   uniform vec3 uColor;
+  uniform float uFade;
   varying float vAlpha;
   void main() {
     float d = length(gl_PointCoord - 0.5);
     if (d > 0.5) discard;
-    gl_FragColor = vec4(uColor, smoothstep(0.5, 0.0, d) * vAlpha);
+    gl_FragColor = vec4(uColor, smoothstep(0.5, 0.0, d) * vAlpha * uFade);
   }`
 
 function createStars() {
@@ -82,6 +89,8 @@ function createStars() {
       uTime: { value: 0 },
       uPixelRatio: { value: 1 },
       uColor: { value: new THREE.Color() },
+      uExpand: { value: 1 },
+      uFade: { value: 1 },
     },
     vertexShader: starVertex,
     fragmentShader: starFragment,
@@ -124,9 +133,9 @@ function createRingGeometry(inner: number, outer: number) {
 
 /** Throws when WebGL cannot start; calls onLost if it stops later. */
 export function createSolarScene(
-  options: SolarSystemOptions & { onLost: () => void },
+  options: SolarSystemOptions & { caption: HTMLElement; onLost: () => void },
 ): SolarSystemView {
-  const { mount, labels, onLost } = options
+  const { mount, labels, caption, onLost } = options
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
@@ -217,6 +226,7 @@ export function createSolarScene(
       orbit,
       angle: planet.initialAngle,
       growth: 1, // eases up while highlighted
+      birth: 1, // from 0 during the intro
     }
   })
 
@@ -328,6 +338,32 @@ export function createSolarScene(
     renderer.setSize(width, height)
     stars.material.uniforms.uPixelRatio.value = pixelRatio
   }
+  let skipIntro: (() => void) | null = null
+  const startIntro = () => {
+    skipIntro = playIntro(
+      {
+        scene,
+        camera,
+        view,
+        home,
+        starUniforms: {
+          uExpand: stars.material.uniforms.uExpand as { value: number },
+          uFade: stars.material.uniforms.uFade as { value: number },
+        },
+        sun,
+        glow,
+        orbits: orbitGeometry,
+        bodies,
+        caption,
+        pixelRatio,
+      },
+      () => {
+        skipIntro = null
+        travel(0.4) // home may have moved if the window was resized meanwhile
+      },
+    )
+  }
+
   const resize = new ResizeObserver(() => {
     if (!mount.clientWidth || !mount.clientHeight) return
     width = mount.clientWidth
@@ -336,7 +372,8 @@ export function createSolarScene(
     camera.updateProjectionMatrix()
     applySize()
     fitHome()
-    travel(0) // straight to the right framing for the new size
+    if (getIntroStage() === 'waiting') startIntro()
+    else if (!skipIntro) travel(0) // straight to the right framing for the new size
     frame(0, performance.now()) // resizing clears the canvas: redraw at once
   })
   resize.observe(mount)
@@ -389,7 +426,9 @@ export function createSolarScene(
       )
       const lit = i === highlighted
       body.growth += ((lit ? 1.2 : 1) - body.growth) * easing(10, dt)
-      mesh.scale.setScalar(body.size * body.growth)
+      mesh.scale.setScalar(
+        Math.max(0.001, body.size * body.growth * body.birth),
+      )
       const opacity = lit ? 0.6 : 0.16
       orbit.material.opacity +=
         (opacity - orbit.material.opacity) * easing(8, dt)
@@ -411,7 +450,7 @@ export function createSolarScene(
       spots[i].y = inFront ? (-projected.y * 0.5 + 0.5) * height : -999
       spots[i].radius = ((size * growth) / distance) * (height / 2 / halfFov)
     })
-    pointer.update()
+    if (!skipIntro) pointer.update()
     placeLabels(spots, width, height, dt)
 
     renderer.render(scene, camera)
@@ -428,6 +467,7 @@ export function createSolarScene(
     fly(id) {
       const next = PLANETS.findIndex((p) => p.id === id)
       if (next === open) return
+      skipIntro?.()
       const duration = open < 0 ? 1.4 : 1.1
       open = next
       travel(isStill() ? 0 : duration)
@@ -438,6 +478,7 @@ export function createSolarScene(
     dispose() {
       disposed = true
       stop()
+      skipIntro?.()
       flight?.kill()
       resize.disconnect()
       themeObserver.disconnect()

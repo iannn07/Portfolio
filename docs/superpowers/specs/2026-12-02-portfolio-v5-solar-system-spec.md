@@ -260,6 +260,7 @@ Internals stay hidden behind that handle:
 - It plays once per browser session, tracked in session storage.
 - Any key or click skips it by jumping the timeline to its end.
 - It is skipped entirely under reduced motion.
+- It is also skipped on the light theme, since its glow and gas need a black sky. Those visitors get the short fade.
 
 **Hero chrome.**
 - Top bar: a live clock `HH:MM UTC+07:00` in tabular numerals, then GitHub, LinkedIn, Email, Résumé and the theme toggle.

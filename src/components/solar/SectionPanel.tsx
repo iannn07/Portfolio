@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PLANETS, type SectionId } from '@/constants/solarSystem'
 import SectionBody from './SectionBody'
 
 interface Props {
   id: SectionId
   phone: boolean
+  leaving: boolean
   focusOnOpen: boolean
   onClose: () => void
   onOpen: (id: SectionId) => void
@@ -12,15 +13,23 @@ interface Props {
 
 /** A side drawer beside the scene, or a modal sheet on phones. */
 export default function SectionPanel(props: Props) {
-  const { id, phone, focusOnOpen, onClose, onOpen } = props
+  const { id, phone, leaving, focusOnOpen, onClose, onOpen } = props
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-  const focusOnMount = useRef(focusOnOpen)
+  const takesFocus = useRef(focusOnOpen) // a deep link leaves it alone
 
   useEffect(() => {
-    dialogRef.current?.showModal()
-    if (focusOnMount.current) closeRef.current?.focus({ preventScroll: true })
-  }, [])
+    if (leaving) return
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+    if (takesFocus.current) closeRef.current?.focus({ preventScroll: true })
+    takesFocus.current = true // also when reopened while still leaving
+  }, [leaving])
+
+  // The first section arrives with the camera; after that, text swaps at once.
+  const [firstId] = useState(id)
+  const [walked, setWalked] = useState(false)
+  if (!walked && (leaving || id !== firstId)) setWalked(true)
 
   const index = PLANETS.findIndex((p) => p.id === id)
   const { planet, section } = PLANETS[index]
@@ -67,7 +76,13 @@ export default function SectionPanel(props: Props) {
 
   if (!phone)
     return (
-      <aside className="panel drawer" aria-labelledby="panel-title">
+      <aside
+        className="panel drawer"
+        aria-labelledby="panel-title"
+        data-walked={walked ? '' : undefined}
+        data-leaving={leaving ? '' : undefined}
+        inert={leaving}
+      >
         {content}
       </aside>
     )

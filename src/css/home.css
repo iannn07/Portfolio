@@ -7,10 +7,10 @@ html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 
 /* ── Hero ─────────────────────────────────────────────────────────────────── */
 .hero { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; background: var(--void); }
-.system { position: absolute; inset: 0; }
+.system { position: absolute; inset: 0; animation: fade-in .6s ease-out; }
 .system canvas { display: block; }
 
-.planet-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity .25s; }
+.planet-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .planet-label { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 999px; background: color-mix(in srgb, var(--void) 82%, transparent); color: var(--secondary); font-size: 14px; font-weight: 500; white-space: nowrap; pointer-events: auto; transition: color .15s, border-color .15s, scale .12s; }
 .planet-label:active { scale: .96; }
 .planet-label:has(span) { z-index: 1; border-color: var(--border); background: var(--surface); color: var(--primary); }
@@ -19,13 +19,17 @@ html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 .hero[data-open] .planet-labels { opacity: 0; visibility: hidden; }
 
 .hint { position: absolute; left: 50%; bottom: 18px; z-index: 3; transform: translateX(-50%); padding: 6px 14px; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--void) 60%, transparent); font-size: 14px; color: var(--secondary); white-space: nowrap; pointer-events: none; }
-.hint kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font: 13px var(--mono); color: var(--primary); }
+.hint kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 4px; font: 14px var(--mono); color: var(--primary); }
 
 /* The planet's own name rises as the camera lands. */
 .planet-name { position: absolute; left: clamp(20px, 4vw, 48px); bottom: clamp(24px, 7%, 64px); z-index: 3; color: var(--secondary); pointer-events: none; animation: fade-in .4s .95s ease-out backwards; }
 /* Room for the J of Jupiter, which hangs below and left of its box. */
 .planet-name span { display: block; overflow: hidden; margin: 0 0 -.4em -1em; padding: 0 0 .8em 1em; }
 .planet-name b { display: inline-block; font-family: var(--display); font-weight: 700; font-size: clamp(52px, 7.4vw, 104px); line-height: 1.05; letter-spacing: -.02em; color: var(--primary); animation: rise .8s .75s cubic-bezier(.2, .7, .2, 1) backwards; }
+.planet-name[data-leaving] { animation: fade-out .25s ease-in forwards; }
+.planet-name[data-leaving] b { animation: leave .25s ease-in forwards; }
+@keyframes leave { to { translate: 0 -110%; } }
+@keyframes fade-out { to { opacity: 0; } }
 @keyframes rise { from { translate: 0 130%; } }
 @keyframes fade-in { from { opacity: 0; } }
 
@@ -36,13 +40,24 @@ html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 .clock { margin-right: auto; min-height: 1.6em; padding: 0 10px; font-size: 14px; color: var(--secondary); font-variant-numeric: tabular-nums; }
 
 .hero-text { position: absolute; left: clamp(20px, 4vw, 48px); bottom: clamp(24px, 7%, 64px); z-index: 3; pointer-events: none; transition: opacity .35s ease-out; }
+/* Held back while the intro plays; released stage by stage. See lib/intro. */
+.era { position: absolute; left: 50%; top: 18%; z-index: 3; transform: translateX(-50%); font-size: 16px; color: var(--secondary); white-space: nowrap; pointer-events: none; visibility: hidden; }
+.planet-labels, .hint, .planet-grid, .phone-links, .hero-text p { transition: opacity .4s; }
+.hero-text p { transition-delay: .5s; }
+[data-intro] :is(.planet-labels, .hint, .planet-grid, .phone-links) { opacity: 0; visibility: hidden; }
+[data-intro]:not([data-intro='name']) .hero-text h1 > span > span { translate: 0 112%; transition: none; }
+[data-intro]:not([data-intro='name']) .hero-text p { opacity: 0; transition: none; }
+
 .hero-text h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(40px, 6.2vw, 84px); line-height: .92; letter-spacing: -.02em; }
+.hero-text h1 > span { display: block; overflow: hidden; margin-bottom: -.12em; padding-bottom: .12em; }
+.hero-text h1 > span > span { display: inline-block; transition: translate .9s cubic-bezier(.2, .7, .2, 1); }
+.hero-text h1 > span + span > span { transition-delay: .1s; }
 .hero-text p { margin: 14px 0 0; font-size: 17px; color: var(--secondary); }
 
 .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--primary); font-size: 14px; font-weight: 500; transition: border-color .15s, scale .12s; }
 .btn:hover { border-color: var(--muted); }
 .btn:active { scale: .96; }
-.btn kbd { font: 13px var(--mono); color: var(--muted); }
+.btn kbd { font: 14px var(--mono); color: var(--muted); }
 
 /* ── Flat system: no WebGL, or a lighter phone ────────────────────────────── */
 .flat { position: absolute; inset: 0; overflow: hidden; }
@@ -63,6 +78,17 @@ html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 .sheet::backdrop { background: rgb(0 0 0 / .5); }
 .sheet .panel { height: 100%; }
 body:has(.sheet) { overflow: hidden; }
+.drawer[data-leaving] { animation: panel-out .25s ease-in forwards; }
+@keyframes panel-out { to { opacity: 0; translate: 16px 0; } }
+/* The text follows its panel in, once. */
+.panel { --arrive: .12s; }
+.drawer { --arrive: .75s; }
+.drawer[data-walked] { --arrive: 0s; animation-delay: 0s; }
+.panel-body > h2, .panel-body .section-body > * { animation: text-in .32s var(--arrive) ease-out backwards; }
+.panel-body .section-body > :nth-child(1) { animation-delay: calc(var(--arrive) + .06s); }
+.panel-body .section-body > :nth-child(2) { animation-delay: calc(var(--arrive) + .12s); }
+.panel-body .section-body > :nth-child(n + 3) { animation-delay: calc(var(--arrive) + .18s); }
+@keyframes text-in { from { opacity: 0; translate: 0 8px; } }
 @keyframes panel-in { from { opacity: 0; translate: 16px 0; } }
 @keyframes sheet-in { from { translate: 0 100%; } }
 .panel-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px 12px 24px; border-bottom: 1px solid var(--border); font-size: 14px; color: var(--muted); }
@@ -123,5 +149,11 @@ body:has(.sheet) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  [data-leaving] { display: none; }
   .hero *, .hero *::before { animation: none !important; transition: none !important; }
 }
+
+/* ── 404 ──────────────────────────────────────────────────────────────────── */
+.not-found { display: grid; place-content: center; justify-items: start; gap: 12px; min-height: 100svh; padding: 24px; }
+.not-found h1 { font-family: var(--display); font-weight: 700; font-size: clamp(40px, 6.2vw, 84px); line-height: 1; }
+.not-found p { margin-bottom: 12px; color: var(--secondary); }

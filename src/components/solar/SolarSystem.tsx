@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { SectionId } from '@/constants/solarSystem'
 import { createFlatSystem } from '@/lib/solar-system/flat'
+import { setIntroStage } from '@/lib/intro'
 import type {
   SolarSystemOptions,
   SolarSystemView,
@@ -23,6 +24,7 @@ const DESCRIPTION =
 export default function SolarSystem(props: Props) {
   const { scene, labels, section, preview, onOpen, onHover } = props
   const mountRef = useRef<HTMLDivElement>(null)
+  const captionRef = useRef<HTMLParagraphElement>(null)
   const [view, setView] = useState<SolarSystemView | null>(null)
   const [lost, setLost] = useState(false)
   const flat = !scene || lost
@@ -40,8 +42,15 @@ export default function SolarSystem(props: Props) {
       if (!flat) {
         const { createSolarScene } = await import('@/lib/solar-system/scene')
         if (cancelled) return
-        created = createSolarScene({ ...options, onLost: () => setLost(true) })
-      } else created = createFlatSystem(options)
+        created = createSolarScene({
+          ...options,
+          caption: captionRef.current!,
+          onLost: () => setLost(true),
+        })
+      } else {
+        setIntroStage(null) // only the scene can play it
+        created = createFlatSystem(options)
+      }
       setView(created)
     }
     start().catch(() => {
@@ -59,11 +68,14 @@ export default function SolarSystem(props: Props) {
   useEffect(() => view?.highlight(preview), [view, preview])
 
   return (
-    <div
-      ref={mountRef}
-      className="system"
-      role="img"
-      aria-label={DESCRIPTION}
-    />
+    <>
+      <div
+        ref={mountRef}
+        className="system"
+        role="img"
+        aria-label={DESCRIPTION}
+      />
+      <p ref={captionRef} className="era" aria-hidden="true" />
+    </>
   )
 }
