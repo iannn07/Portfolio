@@ -1,16 +1,31 @@
+import { useEffect, useRef } from 'react'
 import { PLANETS, type SectionId } from '@/constants/solarSystem'
 import SectionBody from './SectionBody'
 
 interface Props {
   id: SectionId
   phone: boolean
+  focusOnOpen: boolean
   onClose: () => void
+  onOpen: (id: SectionId) => void
 }
 
-/** A side drawer beside the scene, or a bottom sheet on phones. */
-export default function SectionPanel({ id, phone, onClose }: Props) {
+/** A side drawer beside the scene, or a modal sheet on phones. */
+export default function SectionPanel(props: Props) {
+  const { id, phone, focusOnOpen, onClose, onOpen } = props
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const focusOnMount = useRef(focusOnOpen)
+
+  useEffect(() => {
+    dialogRef.current?.showModal()
+    if (focusOnMount.current) closeRef.current?.focus({ preventScroll: true })
+  }, [])
+
   const index = PLANETS.findIndex((p) => p.id === id)
   const { planet, section } = PLANETS[index]
+  const previous = PLANETS.at(index - 1)!
+  const next = PLANETS[(index + 1) % PLANETS.length]
 
   const content = (
     <>
@@ -18,7 +33,7 @@ export default function SectionPanel({ id, phone, onClose }: Props) {
         <span>
           {planet}, {index + 1} of {PLANETS.length}
         </span>
-        <button type="button" className="btn" onClick={onClose}>
+        <button ref={closeRef} type="button" className="btn" onClick={onClose}>
           Close {!phone && <kbd>Esc</kbd>}
         </button>
       </div>
@@ -26,6 +41,26 @@ export default function SectionPanel({ id, phone, onClose }: Props) {
       <div className="panel-body" key={id}>
         <h2 id="panel-title">{section}</h2>
         <SectionBody id={id} />
+      </div>
+      <div className="panel-foot">
+        <button
+          type="button"
+          className="btn"
+          aria-label={`Previous section: ${previous.section}`}
+          onClick={() => onOpen(previous.id)}
+        >
+          <Chevron d="M10 3 5 8l5 5" />
+          {previous.section}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          aria-label={`Next section: ${next.section}`}
+          onClick={() => onOpen(next.id)}
+        >
+          {next.section}
+          <Chevron d="m6 3 5 5-5 5" />
+        </button>
       </div>
     </>
   )
@@ -38,11 +73,29 @@ export default function SectionPanel({ id, phone, onClose }: Props) {
     )
 
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <div className="panel sheet" role="dialog" aria-labelledby="panel-title">
-        {content}
-      </div>
-    </>
+    <dialog
+      ref={dialogRef}
+      className="sheet"
+      aria-labelledby="panel-title"
+      onCancel={(e) => {
+        e.preventDefault() // the address decides what is open
+        onClose()
+      }}
+      // A phone's Back gesture can close it without asking first.
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose() // the backdrop
+      }}
+    >
+      <div className="panel">{content}</div>
+    </dialog>
+  )
+}
+
+function Chevron({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d={d} />
+    </svg>
   )
 }

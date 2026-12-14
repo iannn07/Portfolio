@@ -34,7 +34,10 @@ beforeEach(() => {
   vi.stubEnv('EMAIL', 'me@mail.example')
   vi.stubEnv('RESUME_URL', 'https://cv.example/cv.pdf')
 })
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
 
 describe('hero', () => {
   it('shows the name and one role line', async () => {
@@ -198,10 +201,23 @@ describe('the page below the scene', () => {
   })
 })
 
-describe('opening a section', () => {
-  const planets = () => screen.getAllByRole('button', { name: /^Open / })
-  const panel = () => screen.queryByRole('complementary')
+const planets = () => screen.getAllByRole('button', { name: /^Open / })
+const panel = () => screen.queryByRole('complementary')
 
+const onPhone = () =>
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query) =>
+      ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      }) as unknown as MediaQueryList,
+  )
+
+describe('opening a section', () => {
   it('offers the six planets in order from the Sun', async () => {
     await renderHome()
     expect(planets().map((b) => b.getAttribute('aria-label'))).toEqual([
@@ -268,23 +284,149 @@ describe('opening a section', () => {
     await waitFor(() => expect(panel()).toBeNull())
     back.mockRestore()
   })
+})
 
-  it('opens in a named dialog on a phone', async () => {
-    vi.mocked(window.matchMedia).mockImplementation(
-      (query) =>
-        ({
-          matches: query.includes('max-width'),
-          media: query,
-          addEventListener: vi.fn(),
-          removeEventListener: vi.fn(),
-          addListener: vi.fn(),
-          removeListener: vi.fn(),
-        }) as unknown as MediaQueryList,
+describe('previews', () => {
+  const teaser = () => screen.queryByText('ClaimMind, Gaussian, Kalbe Farma')
+
+  it('shows a teaser while the pointer is on a label', async () => {
+    await renderHome()
+    expect(teaser()).toBeNull()
+    await userEvent.hover(planets()[1])
+    expect(teaser()).toBeVisible()
+    await userEvent.unhover(planets()[1])
+    expect(teaser()).toBeNull()
+  })
+
+  it('shows the same teaser on keyboard focus', async () => {
+    await renderHome()
+    while (document.activeElement !== planets()[1]) await userEvent.tab()
+    expect(teaser()).toBeVisible()
+    await userEvent.tab()
+    expect(teaser()).toBeNull()
+  })
+
+  it('leaves no preview open after a mouse click and close', async () => {
+    // Chrome calls focus returned from a removed panel :focus-visible, even
+    // after a mouse click; jsdom does not.
+    const matches = Element.prototype.matches
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible' || matches.call(this, selector)
+    })
+    const user = userEvent.setup()
+    await renderHome()
+    await user.click(planets()[1])
+    await user.click(screen.getByRole('button', { name: /^Close/ }))
+    await waitFor(() => expect(planets()[1]).toHaveFocus())
+    expect(teaser()).toBeNull()
+  })
+})
+
+describe('moving between sections', () => {
+  it.each(PLANET_ORDER.map((name, i) => [String(i + 1), name]))(
+    'opens with key %s: %s',
+    async (key, name) => {
+      await renderHome()
+      await userEvent.keyboard(key)
+      expect(panel()).toHaveAccessibleName(name)
+    },
+  )
+
+  it('leaves browser shortcuts alone', async () => {
+    await renderHome()
+    await userEvent.keyboard('{Control>}1{/Control}')
+    expect(panel()).toBeNull()
+  })
+
+  it('walks all six with Next and wraps', async () => {
+    await renderHome('#about')
+    const seen: (string | null)[] = []
+    for (let i = 0; i < 6; i++) {
+      const next = screen.getByRole('button', { name: /^Next section/ })
+      const promised = next.getAttribute('aria-label')!.split(': ')[1]
+      await userEvent.click(next)
+      expect(panel()).toHaveAccessibleName(promised)
+      seen.push(promised)
+    }
+    expect(seen).toEqual([...PLANET_ORDER.slice(1), 'About'])
+  })
+
+  it('wraps backwards with Previous', async () => {
+    await renderHome('#about')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Previous section: Education' }),
     )
+    expect(panel()).toHaveAccessibleName('Education')
+  })
+
+  it('walks with the arrow keys only while a section is open', async () => {
+    await renderHome()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(panel()).toBeNull()
+    await userEvent.keyboard('2{ArrowRight}')
+    expect(panel()).toHaveAccessibleName('What I do')
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(panel()).toHaveAccessibleName('About')
+  })
+
+  it('moves focus into the panel, then back to the label it came from', async () => {
+    await renderHome()
+    planets()[2].focus()
+    await userEvent.keyboard('{Enter}')
+    expect(panel()).toContainElement(document.activeElement as HTMLElement)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(planets()[2]).toHaveFocus())
+  })
+
+  it('names the controls until a section has been opened', async () => {
+    await renderHome()
+    const hint = () => screen.queryByText(/Pick a planet, or press/)
+    expect(hint()).toHaveTextContent('Pick a planet, or press 1–6')
+    await userEvent.keyboard('1{Escape}')
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(hint()).toBeNull()
+  })
+})
+
+describe('on a phone', () => {
+  const dialog = () => screen.queryByRole('dialog')
+
+  it('offers a button per section and the contact links', async () => {
+    onPhone()
+    await renderHome()
+    expect(planets().map((b) => b.textContent)).toEqual(PLANET_ORDER)
+    expect(screen.getAllByRole('link', { name: 'GitHub' })[0]).toBeVisible()
+  })
+
+  it('opens a section as a named modal dialog', async () => {
+    onPhone()
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')
     await renderHome()
     await userEvent.click(planets()[5])
-    expect(screen.getByRole('dialog')).toHaveAccessibleName('Education')
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(dialog()).toHaveAccessibleName('Education')
+    expect(showModal).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['Esc', () => userEvent.keyboard('{Escape}')],
+    [
+      'the button',
+      () => userEvent.click(screen.getByRole('button', { name: /^Close/ })),
+    ],
+    [
+      'the phone’s own Back gesture',
+      () => fireEvent(dialog()!, new Event('close')),
+    ],
+    ['the backdrop', () => userEvent.click(dialog()!)],
+  ])('closes with %s and returns focus', async (_, close) => {
+    onPhone()
+    await renderHome()
+    await userEvent.click(planets()[5])
+    await close()
+    await waitFor(() => expect(dialog()).toBeNull())
+    expect(planets()[5]).toHaveFocus()
   })
 })

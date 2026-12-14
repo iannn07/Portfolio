@@ -16,3 +16,18 @@ beforeEach(() => {
   // jsdom logs "not implemented" here; null is what a browser without WebGL returns.
   HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as never
 })
+
+// jsdom has neither observers nor modal dialogs.
+class NoopObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+}
+vi.stubGlobal('ResizeObserver', NoopObserver)
+vi.stubGlobal('IntersectionObserver', NoopObserver)
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true
+}

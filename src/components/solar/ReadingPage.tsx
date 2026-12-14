@@ -33,6 +33,13 @@ export default function ReadingPage({ links }: { links: SocialLinks }) {
           </div>
         </section>
       )}
+      <footer>
+        Planet textures:{' '}
+        <a href="https://www.solarsystemscope.com/textures/" rel="noopener">
+          Solar System Scope
+        </a>
+        , CC BY 4.0
+      </footer>
     </div>
   )
 }

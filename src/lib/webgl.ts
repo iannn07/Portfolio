@@ -13,3 +13,11 @@ export function hasWebGL(): boolean {
   }
   return supported
 }
+
+/** Enough of a phone for the light scene: 4+ cores and no Save-Data. */
+export function isCapablePhone(): boolean {
+  const { hardwareConcurrency, connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean }
+  }
+  return hardwareConcurrency >= 4 && !connection?.saveData
+}

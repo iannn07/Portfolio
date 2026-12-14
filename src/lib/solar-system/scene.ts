@@ -1,0 +1,461 @@
+import gsap from 'gsap'
+import * as THREE from 'three'
+import { PLANETS } from '@/constants/solarSystem'
+import {
+  createLabelLayer,
+  easing,
+  isStill,
+  runWhileVisible,
+  trackPointer,
+  type SolarSystemOptions,
+  type SolarSystemView,
+  type Spot,
+} from './view'
+
+const FOV = 46
+const HOME_DIRECTION = new THREE.Vector3(0, 11, 12.5)
+const SIDE_RIM = 10.7 // the outermost orbit plus Saturn's ring
+const ORBIT_RIM = 9.2 // the same, without the ring's width
+const MAX_PIXEL_RATIO = 1.5
+const MAX_HOME_SCALE = 10 // far enough for a tall, narrow window
+const STARS = 1600
+
+const THEMES = {
+  dark: {
+    ground: 0x000000,
+    line: 0xffffff,
+    star: 0xffffff,
+    sun: 0xfff2d8,
+    glow: 0xffffff,
+    blending: THREE.AdditiveBlending,
+  },
+  light: {
+    ground: 0xf5f5f0,
+    line: 0x000000,
+    star: 0x3a3a3a,
+    sun: 0xf0a040,
+    glow: 0xffb050,
+    blending: THREE.NormalBlending,
+  },
+}
+
+const starVertex = /* glsl */ `
+  uniform float uTime;
+  uniform float uPixelRatio;
+  attribute float aSize;
+  attribute float aPhase;
+  varying float vAlpha;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = min(aSize * uPixelRatio * 140.0 / max(-mv.z, 0.5), 30.0);
+    vAlpha = 0.6 + 0.4 * sin(uTime * 1.2 + aPhase);
+  }`
+const starFragment = /* glsl */ `
+  uniform vec3 uColor;
+  varying float vAlpha;
+  void main() {
+    float d = length(gl_PointCoord - 0.5);
+    if (d > 0.5) discard;
+    gl_FragColor = vec4(uColor, smoothstep(0.5, 0.0, d) * vAlpha);
+  }`
+
+function createStars() {
+  const position = new Float32Array(STARS * 3)
+  const size = new Float32Array(STARS)
+  const phase = new Float32Array(STARS)
+  const at = new THREE.Vector3()
+  for (let i = 0; i < STARS; i++) {
+    at.randomDirection().multiplyScalar(60 + Math.random() * 70)
+    at.toArray(position, i * 3)
+    size[i] = 0.8 + Math.random() * Math.random() * 2.6
+    phase[i] = Math.random() * Math.PI * 2
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(size, 1))
+  geometry.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1))
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: 1 },
+      uColor: { value: new THREE.Color() },
+    },
+    vertexShader: starVertex,
+    fragmentShader: starFragment,
+  })
+  return new THREE.Points(geometry, material)
+}
+
+function createGlowTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  gradient.addColorStop(0, 'rgba(255,236,200,1)')
+  gradient.addColorStop(0.25, 'rgba(255,214,150,.45)')
+  gradient.addColorStop(1, 'rgba(255,200,120,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 128, 128)
+  return new THREE.CanvasTexture(canvas)
+}
+
+function createOrbitGeometry() {
+  const points = Array.from({ length: 161 }, (_, i) => {
+    const t = (i / 160) * Math.PI * 2
+    return new THREE.Vector3(Math.cos(t), 0, Math.sin(t))
+  })
+  return new THREE.BufferGeometry().setFromPoints(points)
+}
+
+/** The ring texture is a strip from the inner edge to the outer edge. */
+function createRingGeometry(inner: number, outer: number) {
+  const geometry = new THREE.RingGeometry(inner, outer, 128, 1)
+  const { position, uv } = geometry.attributes
+  const at = new THREE.Vector3()
+  for (let i = 0; i < position.count; i++) {
+    at.fromBufferAttribute(position, i)
+    uv.setXY(i, (at.length() - inner) / (outer - inner), 0.5)
+  }
+  return geometry
+}
+
+/** Throws when WebGL cannot start; calls onLost if it stops later. */
+export function createSolarScene(
+  options: SolarSystemOptions & { onLost: () => void },
+): SolarSystemView {
+  const { mount, labels, onLost } = options
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+  })
+  const canvas = renderer.domElement
+  mount.append(canvas)
+
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 500)
+  const look = new THREE.Vector3()
+  const view = { x: 0, y: 0 } // framing offset, in pixels
+
+  // ── Sky and Sun ────────────────────────────────────────────────────────
+  const stars = createStars()
+  const sphere = new THREE.SphereGeometry(1, 72, 48)
+  const sun = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial())
+  sun.scale.setScalar(0.75)
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: createGlowTexture(),
+      depthWrite: false,
+      transparent: true,
+    }),
+  )
+  glow.scale.setScalar(6)
+  scene.add(stars, sun, glow)
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55))
+  scene.add(new THREE.PointLight(0xfff0dc, 5, 0, 0)) // sunlight, no falloff
+
+  // ── Planets ────────────────────────────────────────────────────────────
+  let disposed = false
+  const loader = new THREE.TextureLoader()
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  const loadMap = (
+    url: string,
+    material: THREE.MeshStandardMaterial | THREE.MeshBasicMaterial,
+    tint = 0xffffff,
+  ) =>
+    loader.load(url, (map) => {
+      if (disposed) return map.dispose()
+      map.colorSpace = THREE.SRGBColorSpace
+      map.anisotropy = anisotropy
+      material.map = map
+      material.color.set(tint)
+      material.opacity = 1
+      material.needsUpdate = true
+    })
+
+  const orbitGeometry = createOrbitGeometry()
+  const bodies = PLANETS.map((planet) => {
+    const orbit = new THREE.Line(
+      orbitGeometry,
+      new THREE.LineBasicMaterial({ transparent: true, opacity: 0.16 }),
+    )
+    orbit.scale.set(planet.orbitRadius, 1, planet.orbitRadius)
+
+    const material = new THREE.MeshStandardMaterial({
+      color: planet.color,
+      roughness: 0.92,
+      metalness: 0,
+    })
+    loadMap(planet.texture, material)
+    const mesh = new THREE.Mesh(sphere, material)
+    mesh.rotation.order = 'ZYX' // spin about the tilted axis
+    mesh.rotation.z = -THREE.MathUtils.degToRad(planet.tilt)
+    mesh.rotation.y = planet.initialAngle * 3
+
+    if (planet.ring) {
+      const ringMaterial = new THREE.MeshBasicMaterial({
+        color: planet.color,
+        transparent: true,
+        opacity: 0.55,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+      loadMap(planet.ring.texture, ringMaterial, 0xd9d2c4)
+      const ring = new THREE.Mesh(
+        createRingGeometry(planet.ring.inner, planet.ring.outer),
+        ringMaterial,
+      )
+      ring.rotation.x = -Math.PI / 2
+      mesh.add(ring)
+    }
+    scene.add(orbit, mesh)
+    return {
+      ...planet,
+      mesh,
+      orbit,
+      angle: planet.initialAngle,
+      growth: 1, // eases up while highlighted
+    }
+  })
+
+  // ── Theme ──────────────────────────────────────────────────────────────
+  const applyTheme = () => {
+    const light = document.documentElement.dataset.theme === 'light'
+    const theme = light ? THEMES.light : THEMES.dark
+    renderer.setClearColor(theme.ground, 1)
+    stars.material.uniforms.uColor.value.set(theme.star)
+    stars.material.blending = theme.blending
+    sun.material.color.set(theme.sun)
+    glow.material.color.set(theme.glow)
+    glow.material.blending = theme.blending
+    bodies.forEach(({ orbit }) => orbit.material.color.set(theme.line))
+  }
+  const themeObserver = new MutationObserver(applyTheme)
+  themeObserver.observe(document.documentElement, {
+    attributeFilter: ['data-theme'],
+  })
+  applyTheme()
+
+  // ── Framing ────────────────────────────────────────────────────────────
+  const wide = labels.length > 0 // the hero text sits beside the system
+  const home = { position: HOME_DIRECTION.clone(), view: { x: 0, y: 0 } }
+  let width = 1
+  let height = 1
+  let open = -1
+  let flight: gsap.core.Timeline | null = null
+
+  /** A circle's box on screen, seen from a camera position. */
+  const boxOf = (radius: number, position: THREE.Vector3, offsetX: number) => {
+    const probe = camera.clone()
+    probe.position.copy(position)
+    probe.lookAt(0, 0, 0)
+    probe.setViewOffset(width, height, offsetX, 0, width, height)
+    probe.updateMatrixWorld()
+    const box = new THREE.Box2()
+    const at = new THREE.Vector3()
+    for (let i = 0; i < 24; i++) {
+      const t = (i / 24) * Math.PI * 2
+      at.set(Math.cos(t) * radius, 0, Math.sin(t) * radius).project(probe)
+      if (at.z > 1) return null // behind the camera
+      box.expandByPoint(
+        new THREE.Vector2(
+          (at.x * 0.5 + 0.5) * width,
+          (-at.y * 0.5 + 0.5) * height,
+        ),
+      )
+    }
+    return box
+  }
+
+  /** Pull home back until the orbits fit, then centre it in the free space. */
+  const fitHome = () => {
+    const margin = wide ? 24 : 10
+    const top = wide ? 68 : 8 // clear of the top bar
+    const bottom = height - (wide ? 80 : 8) // clear of the hint
+    const offsetX = wide ? -width * 0.16 : 0
+    for (let scale = 0.5; scale < MAX_HOME_SCALE; scale += 0.02) {
+      const position = HOME_DIRECTION.clone().multiplyScalar(scale)
+      const sides = boxOf(SIDE_RIM, position, offsetX)
+      const orbit = boxOf(ORBIT_RIM, position, offsetX)
+      if (!sides || !orbit) continue
+      if (sides.min.x < margin || sides.max.x > width - margin) continue
+      if (orbit.max.y - orbit.min.y > bottom - top) continue
+      home.position = position
+      home.view = {
+        x: offsetX,
+        y: (orbit.min.y + orbit.max.y) / 2 - (top + bottom) / 2,
+      }
+      return
+    }
+  }
+
+  /** Where the camera stands for the open planet, a little to its side. */
+  const destination = () => {
+    if (open < 0) return { ...home, look: new THREE.Vector3() }
+    const { mesh, size } = bodies[open]
+    const target = mesh.position.clone()
+    const aside = target
+      .clone()
+      .normalize()
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), -1.25)
+      .multiplyScalar(size * 5.6 + 1.6)
+    const position = target.clone().add(aside)
+    position.y = size * 1.6 + 0.5
+    // Centre the planet in the space the drawer leaves; see .drawer.
+    const x = wide ? Math.min(width * 0.45, 520) / 2 : 0
+    return { position, look: target, view: { x, y: 0 } }
+  }
+
+  const travel = (duration: number) => {
+    flight?.kill()
+    const to = destination()
+    const { x, y, z } = to.position
+    flight = gsap
+      .timeline({ defaults: { ease: 'power3.inOut', duration } })
+      .to(camera.position, { x, y, z }, 0)
+      .to(look, { x: to.look.x, y: to.look.y, z: to.look.z }, 0)
+      .to(view, { ...to.view }, 0)
+  }
+
+  // ── Size and quality ───────────────────────────────────────────────────
+  const highest = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
+  const lowest = Math.min(1, highest)
+  let pixelRatio = highest
+  const applySize = () => {
+    renderer.setPixelRatio(pixelRatio)
+    renderer.setSize(width, height)
+    stars.material.uniforms.uPixelRatio.value = pixelRatio
+  }
+  const resize = new ResizeObserver(() => {
+    if (!mount.clientWidth || !mount.clientHeight) return
+    width = mount.clientWidth
+    height = mount.clientHeight
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    applySize()
+    fitHome()
+    travel(0) // straight to the right framing for the new size
+    frame(0, performance.now()) // resizing clears the canvas: redraw at once
+  })
+  resize.observe(mount)
+
+  let frames = 0
+  let elapsed = 0
+  let slowSeconds = 0
+  let smoothSeconds = 0
+  /** Fewer pixels after 2 slow seconds, more again after 10 smooth ones. */
+  const adaptQuality = (dt: number) => {
+    frames++
+    elapsed += dt
+    if (elapsed < 1) return
+    const fps = frames / elapsed
+    frames = elapsed = 0
+    slowSeconds = fps < 48 ? slowSeconds + 1 : 0
+    smoothSeconds = fps > 56 ? smoothSeconds + 1 : 0
+    let next = pixelRatio
+    if (slowSeconds >= 2) next = Math.max(lowest, pixelRatio - 0.25)
+    if (smoothSeconds >= 10) next = Math.min(highest, pixelRatio + 0.25)
+    if (next === pixelRatio) return
+    pixelRatio = next
+    slowSeconds = smoothSeconds = 0
+    applySize()
+  }
+
+  // ── Frames ─────────────────────────────────────────────────────────────
+  const spots: Spot[] = PLANETS.map(() => ({ x: -999, y: -999, radius: 0 }))
+  const pointer = trackPointer(options, spots)
+  const placeLabels = createLabelLayer(labels)
+  const projected = new THREE.Vector3()
+  const halfFov = Math.tan(THREE.MathUtils.degToRad(FOV) / 2)
+  let highlighted: number | null = null
+  let pace = 1
+
+  const frame = (dt: number, now: number) => {
+    adaptQuality(dt) // before drawing, as a new size clears the canvas
+    const still = isStill()
+    const slow = pointer.isNear() || highlighted !== null
+    pace += ((slow ? 0.1 : 1) - pace) * easing(5, dt)
+
+    bodies.forEach((body, i) => {
+      const { mesh, orbit, orbitRadius } = body
+      if (!still && i !== open) body.angle += body.speed * dt * pace
+      if (!still) mesh.rotation.y += body.spin * dt
+      mesh.position.set(
+        Math.cos(body.angle) * orbitRadius,
+        0,
+        Math.sin(body.angle) * orbitRadius,
+      )
+      const lit = i === highlighted
+      body.growth += ((lit ? 1.2 : 1) - body.growth) * easing(10, dt)
+      mesh.scale.setScalar(body.size * body.growth)
+      const opacity = lit ? 0.6 : 0.16
+      orbit.material.opacity +=
+        (opacity - orbit.material.opacity) * easing(8, dt)
+    })
+    if (!still) {
+      stars.rotation.y += dt * 0.004
+      stars.material.uniforms.uTime.value = now / 1000
+    }
+
+    camera.setViewOffset(width, height, view.x, view.y, width, height)
+    camera.lookAt(look)
+    camera.updateMatrixWorld()
+
+    bodies.forEach(({ mesh, size, growth }, i) => {
+      projected.copy(mesh.position).project(camera)
+      const inFront = projected.z < 1
+      const distance = camera.position.distanceTo(mesh.position)
+      spots[i].x = inFront ? (projected.x * 0.5 + 0.5) * width : -999
+      spots[i].y = inFront ? (-projected.y * 0.5 + 0.5) * height : -999
+      spots[i].radius = ((size * growth) / distance) * (height / 2 / halfFov)
+    })
+    pointer.update()
+    placeLabels(spots, width, height, dt)
+
+    renderer.render(scene, camera)
+  }
+  const stop = runWhileVisible(mount, frame)
+
+  const onContextLost = (e: Event) => {
+    e.preventDefault()
+    onLost()
+  }
+  canvas.addEventListener('webglcontextlost', onContextLost)
+
+  return {
+    fly(id) {
+      const next = PLANETS.findIndex((p) => p.id === id)
+      if (next === open) return
+      const duration = open < 0 ? 1.4 : 1.1
+      open = next
+      travel(isStill() ? 0 : duration)
+    },
+    highlight(index) {
+      highlighted = index
+    },
+    dispose() {
+      disposed = true
+      stop()
+      flight?.kill()
+      resize.disconnect()
+      themeObserver.disconnect()
+      pointer.dispose()
+      canvas.removeEventListener('webglcontextlost', onContextLost)
+      scene.traverse((object) => {
+        if (!('material' in object)) return
+        const { geometry, material } = object as THREE.Mesh<
+          THREE.BufferGeometry,
+          THREE.MeshBasicMaterial
+        >
+        geometry.dispose()
+        material.map?.dispose()
+        material.dispose()
+      })
+      renderer.dispose()
+      renderer.forceContextLoss() // browsers allow only a few contexts
+      canvas.remove()
+    },
+  }
+}
