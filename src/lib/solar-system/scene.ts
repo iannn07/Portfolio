@@ -2,11 +2,14 @@ import gsap from 'gsap'
 import * as THREE from 'three'
 import { PLANETS } from '@/constants/solarSystem'
 import { getIntroStage } from '@/lib/intro'
+import { planFlight } from './flight'
 import { playIntro } from './intro'
 import {
   createLabelLayer,
+  createOrbitPace,
   easing,
   isStill,
+  orbitAngles,
   runWhileVisible,
   trackPointer,
   type SolarSystemOptions,
@@ -131,6 +134,10 @@ function createRingGeometry(inner: number, outer: number) {
   return geometry
 }
 
+function placeOnOrbit(mesh: THREE.Object3D, radius: number, angle: number) {
+  mesh.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius)
+}
+
 /** Throws when WebGL cannot start; calls onLost if it stops later. */
 export function createSolarScene(
   options: SolarSystemOptions & { caption: HTMLElement; onLost: () => void },
@@ -151,7 +158,13 @@ export function createSolarScene(
   // ── Sky and Sun ────────────────────────────────────────────────────────
   const stars = createStars()
   const sphere = new THREE.SphereGeometry(1, 72, 48)
-  const sun = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial())
+  // Drawn after its glow, which would otherwise cut across the Sun's edge when
+  // the camera is close, and before the rest, such as Saturn's ring in front.
+  const sun = new THREE.Mesh(
+    sphere,
+    new THREE.MeshBasicMaterial({ transparent: true }),
+  )
+  sun.renderOrder = -1
   sun.scale.setScalar(0.75)
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({
@@ -160,6 +173,7 @@ export function createSolarScene(
       transparent: true,
     }),
   )
+  glow.renderOrder = -2
   glow.scale.setScalar(6)
   scene.add(stars, sun, glow)
   scene.add(new THREE.AmbientLight(0xffffff, 0.55))
@@ -185,7 +199,7 @@ export function createSolarScene(
     })
 
   const orbitGeometry = createOrbitGeometry()
-  const bodies = PLANETS.map((planet) => {
+  const bodies = PLANETS.map((planet, i) => {
     const orbit = new THREE.Line(
       orbitGeometry,
       new THREE.LineBasicMaterial({ transparent: true, opacity: 0.16 }),
@@ -219,12 +233,13 @@ export function createSolarScene(
       ring.rotation.x = -Math.PI / 2
       mesh.add(ring)
     }
+    // In place from the start: a shared link flies here before the first frame.
+    placeOnOrbit(mesh, planet.orbitRadius, orbitAngles[i])
     scene.add(orbit, mesh)
     return {
       ...planet,
       mesh,
       orbit,
-      angle: planet.initialAngle,
       growth: 1, // eases up while highlighted
       birth: 1, // from 0 during the intro
     }
@@ -251,8 +266,8 @@ export function createSolarScene(
   // ── Framing ────────────────────────────────────────────────────────────
   const wide = labels.length > 0 // the hero text sits beside the system
   const home = { position: HOME_DIRECTION.clone(), view: { x: 0, y: 0 } }
-  let width = 1
-  let height = 1
+  let width = 0 // until the first measurement
+  let height = 0
   let open = -1
   let flight: gsap.core.Timeline | null = null
 
@@ -321,10 +336,11 @@ export function createSolarScene(
   const travel = (duration: number) => {
     flight?.kill()
     const to = destination()
-    const { x, y, z } = to.position
+    const path = planFlight(camera.position, to.position)
+    const along = { t: 0 }
     flight = gsap
       .timeline({ defaults: { ease: 'power3.inOut', duration } })
-      .to(camera.position, { x, y, z }, 0)
+      .to(along, { t: 1, onUpdate: () => path(along.t, camera.position) }, 0)
       .to(look, { x: to.look.x, y: to.look.y, z: to.look.z }, 0)
       .to(view, { ...to.view }, 0)
   }
@@ -407,23 +423,21 @@ export function createSolarScene(
   const projected = new THREE.Vector3()
   const halfFov = Math.tan(THREE.MathUtils.degToRad(FOV) / 2)
   let highlighted: number | null = null
-  let pace = 1
+  const orbitPace = createOrbitPace()
 
   const frame = (dt: number, now: number) => {
+    if (!width) return // nothing has a place yet, labels included
     adaptQuality(dt) // before drawing, as a new size clears the canvas
     const still = isStill()
-    const slow = pointer.isNear() || highlighted !== null
-    pace += ((slow ? 0.1 : 1) - pace) * easing(5, dt)
+    const pace = orbitPace(highlighted !== null || pointer.isNear(), dt)
 
     bodies.forEach((body, i) => {
       const { mesh, orbit, orbitRadius } = body
-      if (!still && i !== open) body.angle += body.speed * dt * pace
+      // The planet being pointed at holds still; the others carry on.
+      const held = still || i === open || i === highlighted
+      if (!held) orbitAngles[i] += body.speed * dt * pace
       if (!still) mesh.rotation.y += body.spin * dt
-      mesh.position.set(
-        Math.cos(body.angle) * orbitRadius,
-        0,
-        Math.sin(body.angle) * orbitRadius,
-      )
+      placeOnOrbit(mesh, orbitRadius, orbitAngles[i])
       const lit = i === highlighted
       body.growth += ((lit ? 1.2 : 1) - body.growth) * easing(10, dt)
       mesh.scale.setScalar(

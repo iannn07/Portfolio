@@ -99,6 +99,20 @@ export interface IntroStageSet {
   pixelRatio: number
 }
 
+/** The press that skips the intro must not also open the planet beneath it. */
+function swallowClick() {
+  const swallow = (e: MouseEvent) => e.stopPropagation()
+  const release = () => {
+    // The click follows its pointerup at once; a cancelled press has none.
+    setTimeout(() => window.removeEventListener('click', swallow, true))
+    window.removeEventListener('pointerup', release, true)
+    window.removeEventListener('pointercancel', release, true)
+  }
+  window.addEventListener('click', swallow, true)
+  window.addEventListener('pointerup', release, true)
+  window.addEventListener('pointercancel', release, true)
+}
+
 /**
  * 13.8 billion years in about 5.5 seconds, in the accepted order: the planets
  * grow out of the disk around the Sun, not out of the Sun. One flash only.
@@ -135,7 +149,7 @@ export function playIntro(set: IntroStageSet, onEnd: () => void) {
 
   const end = () => {
     window.removeEventListener('keydown', skip, true)
-    window.removeEventListener('pointerdown', finish, true)
+    window.removeEventListener('pointerdown', press, true)
     scene.remove(nebula)
     nebula.geometry.dispose()
     nebula.material.dispose()
@@ -150,8 +164,12 @@ export function playIntro(set: IntroStageSet, onEnd: () => void) {
     e.stopImmediatePropagation() // this key skips; it does not also navigate
     finish()
   }
+  const press = (e: PointerEvent) => {
+    if ((e.target as Element).closest('.system')) swallowClick()
+    finish()
+  }
   window.addEventListener('keydown', skip, true)
-  window.addEventListener('pointerdown', finish, true)
+  window.addEventListener('pointerdown', press, true)
 
   timeline
     // Everything in one hot, dense point.

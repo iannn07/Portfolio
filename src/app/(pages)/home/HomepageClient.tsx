@@ -28,10 +28,19 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
   const capablePhone = useClientValue(isCapablePhone)
   const ready = phone !== undefined // false while rendering on the server
 
-  // The scene and the labels each report a hover; a label wins.
-  const [scenePreview, setScenePreview] = useState<number | null>(null)
-  const [labelPreview, setLabelPreview] = useState<number | null>(null)
-  const preview = section ? null : (labelPreview ?? scenePreview)
+  const [hovered, setHovered] = useState<number | null>(null)
+  const [focused, setFocused] = useState<number | null>(null)
+  const preview = section ? null : (hovered ?? focused)
+
+  // The latest input wins, and the other one's preview does not come back.
+  const hover = useCallback((index: number | null) => {
+    setHovered(index)
+    if (index !== null) setFocused(null)
+  }, [])
+  const focus = (index: number | null) => {
+    setFocused(index)
+    if (index !== null) setHovered(null)
+  }
 
   const byKeyboard = useLastInput()
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
@@ -41,7 +50,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
   const open = useCallback(
     (id: SectionId) => {
       setVisited(true)
-      setLabelPreview(null)
+      setFocused(null)
       openSection(id)
     },
     [openSection],
@@ -51,8 +60,8 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
     const left = lastOpen.current
     lastOpen.current = section
     // The panel takes the focus with it: return it to the planet's button.
-    const focused = document.activeElement
-    const adrift = focused === document.body || focused?.closest('.panel')
+    const active = document.activeElement
+    const adrift = active === document.body || active?.closest('.panel')
     if (!section && left && adrift)
       buttons.current[indexOf(left)]?.focus({ preventScroll: true })
   }, [section])
@@ -60,9 +69,6 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
-      // Reading further down the page, the scene is out of sight: leave it be.
-      if (window.scrollY >= window.innerHeight) return
-
       const numbered = PLANETS[Number(e.key) - 1]
       if (numbered) open(numbered.id)
       if (!section) return
@@ -82,15 +88,21 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       section={section}
       preview={preview}
       onOpen={open}
-      onHover={setScenePreview}
+      onHover={hover}
     />
   )
   // The drawer stays a moment to leave; a modal sheet must go at once.
   const lingering = useLingering(section, 250)
   const shown = phone ? section : lingering
+  // Labels wait for the camera: on its way home, most planets are out of frame.
+  const flyingHome = useLingering(section, 900) !== null && !section
 
   return (
-    <div className="hero" data-open={section ? '' : undefined}>
+    <div
+      className="hero"
+      data-open={section ? '' : undefined}
+      data-flying-home={flyingHome ? '' : undefined}
+    >
       <div className="topbar">
         <Clock />
         {!phone && <ContactLinks links={links} />}
@@ -149,7 +161,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
                 previewed={preview === i}
                 byKeyboard={byKeyboard}
                 onOpen={() => open(planet.id)}
-                onPreview={(on) => setLabelPreview(on ? i : null)}
+                onPreview={(on) => focus(on ? i : null)}
               />
             ))}
           </div>
@@ -162,6 +174,14 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
           )}
         </>
       )}
+
+      <p className="credit">
+        Planet textures:{' '}
+        <a href="https://www.solarsystemscope.com/textures/" rel="noopener">
+          Solar System Scope
+        </a>
+        , CC BY 4.0
+      </p>
 
       {shown && ready && (
         <SectionPanel

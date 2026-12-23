@@ -10,7 +10,10 @@ interface Props {
   onPreview: (on: boolean) => void
 }
 
-/** A planet's label over the scene. Hover or keyboard focus shows its teaser. */
+/**
+ * A planet's label over the scene. Keyboard focus shows its teaser; hovering is
+ * decided by the solar system, which knows what lies under the pointer.
+ */
 export default function PlanetButton(props: Props) {
   const { ref, planet, previewed, byKeyboard, onOpen, onPreview } = props
   return (
@@ -20,8 +23,6 @@ export default function PlanetButton(props: Props) {
       className="planet-label"
       aria-label={`Open ${planet.section}: ${planet.teaser}`}
       onClick={onOpen}
-      onPointerEnter={(e) => onPreview(e.pointerType !== 'touch')}
-      onPointerLeave={() => onPreview(false)}
       // Focus that returns after a mouse close must not open the preview, and
       // browsers call that focus :focus-visible too.
       onFocus={() => onPreview(byKeyboard())}

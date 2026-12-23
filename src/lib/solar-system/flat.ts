@@ -1,8 +1,9 @@
 import { PLANETS } from '@/constants/solarSystem'
 import {
   createLabelLayer,
-  easing,
+  createOrbitPace,
   isStill,
+  orbitAngles,
   runWhileVisible,
   trackPointer,
   type SolarSystemOptions,
@@ -36,7 +37,7 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
   })
   mount.append(root)
 
-  const angles = PLANETS.map((p) => p.initialAngle)
+  const angles = orbitAngles
   const spots: Spot[] = PLANETS.map(() => ({ x: 0, y: 0, radius: 0 }))
   const pointer = trackPointer(options, spots)
   const placeLabels = createLabelLayer(labels)
@@ -46,12 +47,13 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
   let center = { x: 0, y: 0 }
   let orbits: { rx: number; ry: number }[] = []
   let open = -1
-  let pace = 1
+  const orbitPace = createOrbitPace()
   let highlighted: number | null = null
 
   const layout = () => {
     width = mount.clientWidth
     height = mount.clientHeight
+    if (!width) return
     center = { x: width * (wide ? 0.64 : 0.5), y: height * 0.5 }
     const reach = wide
       ? Math.min(width * 0.3, height * 0.6)
@@ -76,18 +78,19 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
   layout()
 
   const stop = runWhileVisible(mount, (dt) => {
+    pointer.update()
+    if (!width) return // nothing has a place yet, labels included
     const still = isStill()
-    const slow = pointer.isNear() || highlighted !== null
-    pace += ((slow ? 0.1 : 1) - pace) * easing(5, dt)
+    const pace = orbitPace(highlighted !== null || pointer.isNear(), dt)
     PLANETS.forEach((p, i) => {
-      if (!still && i !== open) angles[i] += p.speed * dt * pace
+      const held = still || i === open || i === highlighted
+      if (!held) angles[i] += p.speed * dt * pace
       const spot = spots[i]
       spot.x = center.x + Math.cos(angles[i]) * orbits[i].rx
       spot.y = center.y + Math.sin(angles[i]) * orbits[i].ry
       bodies[i].style.transform =
         `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px) translate(-50%, -50%)`
     })
-    pointer.update()
     placeLabels(spots, width, height, dt)
   })
 

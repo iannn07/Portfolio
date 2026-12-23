@@ -31,6 +31,10 @@ export default function SectionPanel(props: Props) {
   const [walked, setWalked] = useState(false)
   if (!walked && (leaving || id !== firstId)) setWalked(true)
 
+  // Closed before it slid in, the drawer has nothing to leave: it would flash.
+  const [arrived, setArrived] = useState(false)
+  if (!phone && leaving && !arrived) return null
+
   const index = PLANETS.findIndex((p) => p.id === id)
   const { planet, section } = PLANETS[index]
   const previous = PLANETS.at(index - 1)!
@@ -82,6 +86,9 @@ export default function SectionPanel(props: Props) {
         data-walked={walked ? '' : undefined}
         data-leaving={leaving ? '' : undefined}
         inert={leaving}
+        onAnimationStart={(e) => {
+          if (e.target === e.currentTarget) setArrived(true)
+        }}
       >
         {content}
       </aside>

@@ -27,10 +27,17 @@ export interface Spot {
 type Point = Pick<Spot, 'x' | 'y'>
 
 const NEAR = 120 // orbits slow down this close to the pointer
+const PACE = { free: 0.5, near: 0.2 } // × each planet's own speed
 const MIN_REACH = 24 // small planets stay easy to hit
 const LABEL_GAP = 8
 const LABEL_PACE = 21 // how fast labels catch up, per second
 const RING_DROP = 1.7 // how far Saturn's ring hangs below it, × radius
+
+/**
+ * Where each planet is on its orbit. Kept here so that a rebuilt system, or the
+ * fallback, carries on from the same place instead of starting over.
+ */
+export const orbitAngles = PLANETS.map((p) => p.initialAngle)
 
 export function isStill() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -61,8 +68,9 @@ export function runWhileVisible(
     last = 0
     if (onScreen && !document.hidden) raf = requestAnimationFrame(tick)
   }
-  const observer = new IntersectionObserver(([entry]) => {
-    onScreen = entry.isIntersecting
+  const observer = new IntersectionObserver((entries) => {
+    // Several changes can arrive together, oldest first: only the last counts.
+    onScreen = entries[entries.length - 1].isIntersecting
     update()
   })
   observer.observe(element)
@@ -76,13 +84,19 @@ export function runWhileVisible(
   }
 }
 
-/** Turns pointer movement and clicks into planets. */
+/**
+ * Decides which planet the visitor is pointing at. Listens on the mount's
+ * parent, because the labels lie over the mount and would hide the pointer.
+ */
 export function trackPointer(
-  { mount, onOpen, onHover }: SolarSystemOptions,
+  { mount, labels, onOpen, onHover }: SolarSystemOptions,
   spots: Spot[],
 ) {
+  const area = mount.parentElement!
   let pointer: Point | null = null
+  let overLabel: number | null = null
   let hovered: number | null = null
+  let onPlanet = false // on a disc, not merely beside one
 
   const locate = (e: MouseEvent): Point => {
     const box = mount.getBoundingClientRect()
@@ -90,37 +104,73 @@ export function trackPointer(
   }
   const distance = (spot: Spot, p: Point) =>
     Math.hypot(p.x - spot.x, p.y - spot.y)
-  const planetAt = (p: Point) => {
+  const planetAt = (p: Point, reach: (spot: Spot, i: number) => number) => {
     let best: number | null = null
     let closest = Infinity
     spots.forEach((spot, i) => {
       const d = distance(spot, p)
-      if (d < Math.max(spot.radius + 14, MIN_REACH) && d < closest) {
+      if (spot.radius && d < reach(spot, i) && d < closest) {
         best = i
         closest = d
       }
     })
     return best
   }
+  const onDisc = (spot: Spot) => spot.radius
+  // As far as the label, so that moving down to it never drops the preview.
+  const aroundIt = (spot: Spot, i: number) =>
+    Math.max(hangOf(i, spot.radius) + LABEL_GAP + 6, MIN_REACH)
+
+  /** Labels follow their planets, so one can leave a resting pointer behind. */
+  const isOver = (label: HTMLElement, p: Point) => {
+    const box = label.getBoundingClientRect()
+    const from = mount.getBoundingClientRect()
+    const x = p.x + from.left
+    const y = p.y + from.top
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+  }
+
+  const pointedAt = () => {
+    if (!pointer) return null
+    if (overLabel !== null && !isOver(labels[overLabel], pointer))
+      overLabel = null
+    // Reading a preview keeps it, whatever planet lies beneath.
+    if (overLabel !== null && overLabel === hovered) return hovered
+    return planetAt(pointer, onDisc) ?? overLabel ?? planetAt(pointer, aroundIt)
+  }
 
   const onMove = (e: PointerEvent) => {
-    if (e.pointerType !== 'touch') pointer = locate(e)
+    const target = e.target as Element
+    const label = labels.findIndex((l) => l.contains(target))
+    const inside = label >= 0 || mount.contains(target)
+    pointer = inside && e.pointerType !== 'touch' ? locate(e) : null
+    overLabel = label >= 0 ? label : null
   }
   const onLeave = () => {
     pointer = null
   }
   const onClick = (e: MouseEvent) => {
-    const index = planetAt(locate(e))
+    const at = locate(e)
+    const index = planetAt(at, onDisc) ?? planetAt(at, aroundIt)
     if (index !== null) onOpen(PLANETS[index].id)
   }
-  mount.addEventListener('pointermove', onMove)
-  mount.addEventListener('pointerleave', onLeave)
+  area.addEventListener('pointermove', onMove)
+  area.addEventListener('pointerleave', onLeave)
   mount.addEventListener('click', onClick)
 
   return {
     /** Planets move under a resting pointer, so this runs every frame. */
     update() {
-      const index = pointer && planetAt(pointer)
+      const index = pointedAt()
+      const disc = pointer ? planetAt(pointer, onDisc) : null
+      const wasOnPlanet = onPlanet
+      onPlanet = index !== null && index === disc
+      if (index === hovered && onPlanet === wasOnPlanet) return
+      // Another planet's label must not take this planet's click. Beside the
+      // planet it may: there, the label is what the visitor sees.
+      labels.forEach((label, i) => {
+        label.style.pointerEvents = onPlanet && index !== i ? 'none' : ''
+      })
       if (index === hovered) return
       hovered = index
       mount.style.cursor = index === null ? '' : 'pointer'
@@ -131,11 +181,23 @@ export function trackPointer(
       return !!p && spots.some((spot) => distance(spot, p) < NEAR)
     },
     dispose() {
-      mount.removeEventListener('pointermove', onMove)
-      mount.removeEventListener('pointerleave', onLeave)
+      area.removeEventListener('pointermove', onMove)
+      area.removeEventListener('pointerleave', onLeave)
       mount.removeEventListener('click', onClick)
       mount.style.cursor = ''
+      labels.forEach((label) => {
+        label.style.pointerEvents = ''
+      })
     },
+  }
+}
+
+/** Orbits slow as the pointer comes near; they never stop. */
+export function createOrbitPace() {
+  let pace: number = PACE.free
+  return (near: boolean, dt: number) => {
+    pace += ((near ? PACE.near : PACE.free) - pace) * easing(5, dt)
+    return pace
   }
 }
 
@@ -153,13 +215,16 @@ export function createLabelLayer(labels: HTMLElement[]) {
       // would jump out from under the pointer.
       const w = resting[i] ?? full
       const h = label.offsetHeight
-      const drop = PLANETS[i].ring ? radius * RING_DROP : radius
       return {
         i,
         w,
         h,
         x: clamp(x, full / 2 + LABEL_GAP, width - full / 2 - LABEL_GAP),
-        y: clamp(y + drop + LABEL_GAP, LABEL_GAP, height - h - LABEL_GAP),
+        y: clamp(
+          y + hangOf(i, radius) + LABEL_GAP,
+          LABEL_GAP,
+          height - h - LABEL_GAP,
+        ),
       }
     })
 
@@ -168,7 +233,7 @@ export function createLabelLayer(labels: HTMLElement[]) {
       spots.forEach((spot, i) => {
         const { ring } = PLANETS[i]
         if (!ring || i === box.i) return
-        const hang = spot.radius * RING_DROP
+        const hang = hangOf(i, spot.radius)
         const reach = spot.radius * ring.outer + box.w / 2
         const beside = Math.abs(box.x - spot.x) < reach
         const level = box.y < spot.y + hang && box.y + box.h > spot.y - hang
@@ -194,6 +259,11 @@ export function createLabelLayer(labels: HTMLElement[]) {
         `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translateX(-50%)`
     })
   }
+}
+
+/** How far a planet hangs below its centre, Saturn's ring included. */
+function hangOf(index: number, radius: number) {
+  return PLANETS[index].ring ? radius * RING_DROP : radius
 }
 
 function clamp(value: number, min: number, max: number) {

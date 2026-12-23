@@ -4,7 +4,12 @@ import { PLANETS, type SectionId } from '@/constants/solarSystem'
 /** The open planet's own name: it rises on arrival, and leaves upward. */
 export default function PlanetName({ section }: { section: SectionId | null }) {
   const [names, setNames] = useState({ now: section, before: section })
-  if (names.now !== section) setNames({ now: section, before: names.now })
+  const [arrived, setArrived] = useState(false)
+  if (names.now !== section) {
+    // A name skipped before it rose has nothing to leave: it would flash.
+    setNames({ now: section, before: arrived ? names.now : null })
+    setArrived(false)
+  }
 
   return [names.before, names.now].map((id, i) => {
     const leaving = i === 0
@@ -16,6 +21,7 @@ export default function PlanetName({ section }: { section: SectionId | null }) {
         className="planet-name"
         data-leaving={leaving ? '' : undefined}
         aria-hidden="true"
+        onAnimationStart={leaving ? undefined : () => setArrived(true)}
       >
         <span>
           <b>{planet.planet}</b>

@@ -25,8 +25,8 @@ const renderHome = async (hash = '') => {
   return render(<Providers>{page}</Providers>)
 }
 
-const pageSection = (name: string) =>
-  within(within(screen.getByRole('main')).getByRole('region', { name }))
+const section = (name: string) =>
+  within(screen.getByRole('complementary', { name }))
 
 beforeEach(() => {
   vi.stubEnv('GITHUB_URL', 'https://github.example/me')
@@ -84,29 +84,32 @@ describe('hero', () => {
   })
 })
 
-describe('the page below the scene', () => {
-  it('lists the six sections in planet order, then contact', async () => {
-    await renderHome()
-    const names = screen
-      .getAllByRole('heading', { level: 2 })
-      .map((h) => h.textContent)
-    expect(names).toEqual([...PLANET_ORDER, 'Contact'])
-  })
+const planets = () => screen.getAllByRole('button', { name: /^Open / })
+const panel = () => screen.queryByRole('complementary')
 
-  it('offers a jump link to each section that lands on it', async () => {
+const onPhone = () =>
+  vi.mocked(window.matchMedia).mockImplementation(
+    (query) =>
+      ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+      }) as unknown as MediaQueryList,
+  )
+
+describe('the content of each section', () => {
+  it('is a single screen: the content stays in the panels', async () => {
     await renderHome()
-    const nav = within(screen.getByRole('navigation', { name: 'Sections' }))
-    const links = nav.getAllByRole('link')
-    expect(links.map((a) => a.textContent)).toEqual(PLANET_ORDER)
-    links.forEach((a) => {
-      const target = document.querySelector(a.getAttribute('href')!)
-      expect(target).toBe(screen.getByRole('region', { name: a.textContent! }))
-    })
+    expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
+    expect(screen.queryByText('Chapter Lead')).toBeNull()
   })
 
   it('states the five facts in About, without a local time', async () => {
-    await renderHome()
-    const about = pageSection('About')
+    await renderHome('#about')
+    const about = section('About')
     expect(about.getAllByRole('term').map((t) => t.textContent)).toEqual([
       'Role',
       'Experience',
@@ -122,8 +125,8 @@ describe('the page below the scene', () => {
   })
 
   it('lists every role newest first, company before role', async () => {
-    await renderHome()
-    const work = pageSection('Work')
+    await renderHome('#work')
+    const work = section('Work')
     const entries = work.getAllByRole('article')
     const expected = [
       ['Aug 2026 to present', 'ClaimMind', 'Backend Engineer'],
@@ -149,8 +152,8 @@ describe('the page below the scene', () => {
   })
 
   it('backs the four What I do areas with evidence', async () => {
-    await renderHome()
-    const areas = pageSection('What I do').getAllByRole('article')
+    await renderHome('#what-i-do')
+    const areas = section('What I do').getAllByRole('article')
     expect(
       areas.map((a) => within(a).getByRole('heading').textContent),
     ).toEqual([
@@ -165,8 +168,8 @@ describe('the page below the scene', () => {
   })
 
   it('says where each skill group was used, except Languages', async () => {
-    await renderHome()
-    const groups = pageSection('Skills').getAllByRole('article')
+    await renderHome('#skills')
+    const groups = section('Skills').getAllByRole('article')
     const used = Object.fromEntries(
       groups.map((g) => [
         within(g).getByRole('heading').textContent,
@@ -184,38 +187,27 @@ describe('the page below the scene', () => {
   })
 
   it('shows Organisation and Education from the CV', async () => {
-    await renderHome()
-    const org = pageSection('Organisation')
+    await renderHome('#organisation')
+    const org = section('Organisation')
     expect(org.getByText('Chapter Lead')).toBeVisible()
     expect(org.getByText(/20 to 500\+ members within 1 year/)).toBeVisible()
-    const edu = pageSection('Education')
+    await userEvent.keyboard('6')
+    const edu = section('Education')
     expect(edu.getByRole('heading', { name: 'BINUS University' })).toBeVisible()
     expect(edu.getByText(/Summa cum laude, GPA 3.94 \/ 4.00/)).toBeVisible()
   })
 
-  it('carries none of the dropped content', async () => {
-    const { container } = await renderHome()
-    expect(container.textContent).not.toMatch(
-      /Weeknd|Weekend|Best Paper|case stud|Ventures|Proof|Stealth|Meridian|ChironDB|Jakarta|Indonesia(?! \()|spell|wizard/i,
-    )
-  })
-})
-
-const planets = () => screen.getAllByRole('button', { name: /^Open / })
-const panel = () => screen.queryByRole('complementary')
-
-const onPhone = () =>
-  vi.mocked(window.matchMedia).mockImplementation(
-    (query) =>
-      ({
-        matches: query.includes('max-width'),
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-      }) as unknown as MediaQueryList,
+  it.each(PLANET_ORDER.map((name, i) => [name, String(i + 1)]))(
+    'carries none of the dropped content in %s',
+    async (_, key) => {
+      const { container } = await renderHome()
+      await userEvent.keyboard(key)
+      expect(container.textContent).not.toMatch(
+        /Weeknd|Weekend|Best Paper|case stud|Ventures|Proof|Stealth|Meridian|ChironDB|Jakarta|spell|wizard/i,
+      )
+    },
   )
+})
 
 describe('opening a section', () => {
   it('offers the six planets in order from the Sun', async () => {
@@ -293,9 +285,9 @@ describe('previews', () => {
     await renderHome()
     expect(teaser()).toBeNull()
     await userEvent.hover(planets()[1])
-    expect(teaser()).toBeVisible()
+    await waitFor(() => expect(teaser()).toBeVisible())
     await userEvent.unhover(planets()[1])
-    expect(teaser()).toBeNull()
+    await waitFor(() => expect(teaser()).toBeNull())
   })
 
   it('shows the same teaser on keyboard focus', async () => {
@@ -304,6 +296,27 @@ describe('previews', () => {
     expect(teaser()).toBeVisible()
     await userEvent.tab()
     expect(teaser()).toBeNull()
+  })
+
+  it('does not bring a keyboard preview back after the pointer took over', async () => {
+    await renderHome()
+    while (document.activeElement !== planets()[1]) await userEvent.tab()
+    expect(teaser()).toBeVisible()
+    await userEvent.hover(planets()[3])
+    await waitFor(() => expect(teaser()).toBeNull())
+    await userEvent.unhover(planets()[3])
+    await new Promise((done) => setTimeout(done, 100))
+    expect(teaser()).toBeNull()
+  })
+
+  it('follows Tab even while the mouse rests on another planet', async () => {
+    await renderHome()
+    await userEvent.hover(planets()[3])
+    const skills = '6 groups, and where each was used'
+    await waitFor(() => expect(screen.queryByText(skills)).toBeVisible())
+    while (document.activeElement !== planets()[1]) await userEvent.tab()
+    expect(teaser()).toBeVisible()
+    expect(screen.queryByText(skills)).toBeNull()
   })
 
   it('leaves no preview open after a mouse click and close', async () => {

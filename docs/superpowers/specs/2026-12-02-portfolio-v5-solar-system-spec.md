@@ -59,8 +59,8 @@ Rebuild the homepage to match the approved concept.
 - Clicking a planet, or pressing 1 to 6, flies the camera in. The planet's name rises over the scene and the section opens in a side drawer.
 - Previous and Next walk the planets in order. Esc returns home.
 
-**Below the scene**
-- One plain scrolling page repeats all the content, so nothing depends on the 3D layer.
+**One screen**
+- The homepage does not scroll. The solar system is the whole page, and all content lives in the section panels. (Changed by the owner, 2026-12-15; this replaces the scrolling page described in user story 17 and under "Page below the scene".)
 
 **Phones**
 - Capable phones get a light version of the scene.
@@ -159,7 +159,7 @@ Rebuild the homepage to match the approved concept.
 
 ### Robustness and performance
 
-56. As a visitor without WebGL, or whose WebGL context is lost, I want the CSS solar system with the same buttons and keys, so that the site still works.
+56. As a visitor without WebGL, or whose WebGL context is lost, I want the CSS solar system with the same buttons and keys, so that the site still works. (Changed by the owner, 2026-12-23: after a loss, the 3D scene is drawn again first. The CSS system appears only when WebGL cannot start or keeps failing.)
 57. As a visitor on a slow device, I want the pixel ratio to step down and back up automatically, capped at 1.5, so that the frame rate stays smooth.
 58. As a visitor, I want the scene to pause when it is scrolled out of view or the tab is hidden, so that it does not drain my battery.
 59. As a visitor, I want planet surfaces to load progressively: each planet shows its flat colour until its map arrives, so that the scene appears immediately.
