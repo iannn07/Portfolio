@@ -1,6 +1,7 @@
 'use client'
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+
 import Clock from '@/components/solar/Clock'
 import ContactLinks from '@/components/solar/ContactLinks'
 import PlanetButton from '@/components/solar/PlanetButton'
@@ -19,7 +20,7 @@ import { hasWebGL, isCapablePhone } from '@/lib/webgl'
 
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
 
-const indexOf = (id: SectionId | null) => PLANETS.findIndex((p) => p.id === id)
+const indexOf = (id: SectionId | null) => PLANETS.findIndex(p => p.id === id)
 
 export default function HomepageClient({ links }: { links: SocialLinks }) {
   const { section, openSection, closeSection } = useSectionHash()
@@ -37,6 +38,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
     setHovered(index)
     if (index !== null) setFocused(null)
   }, [])
+
   const focus = (index: number | null) => {
     setFocused(index)
     if (index !== null) setHovered(null)
@@ -53,30 +55,34 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       setFocused(null)
       openSection(id)
     },
-    [openSection],
+    [openSection]
   )
 
   useEffect(() => {
     const left = lastOpen.current
+
     lastOpen.current = section
+
     // The panel takes the focus with it: return it to the planet's button.
     const active = document.activeElement
     const adrift = active === document.body || active?.closest('.panel')
-    if (!section && left && adrift)
-      buttons.current[indexOf(left)]?.focus({ preventScroll: true })
+
+    if (!section && left && adrift) buttons.current[indexOf(left)]?.focus({ preventScroll: true })
   }, [section])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const numbered = PLANETS[Number(e.key) - 1]
+
       if (numbered) open(numbered.id)
       if (!section) return
       if (e.key === 'Escape') closeSection()
-      if (e.key in STEPS)
-        open(PLANETS.at((indexOf(section) + STEPS[e.key]) % PLANETS.length)!.id)
+      if (e.key in STEPS) open(PLANETS.at((indexOf(section) + STEPS[e.key]) % PLANETS.length)!.id)
     }
+
     window.addEventListener('keydown', onKey)
+
     return () => window.removeEventListener('keydown', onKey)
   }, [section, open, closeSection])
 
@@ -91,24 +97,22 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       onHover={hover}
     />
   )
+
   // The drawer stays a moment to leave; a modal sheet must go at once.
   const lingering = useLingering(section, 250)
   const shown = phone ? section : lingering
+
   // Labels wait for the camera: on its way home, most planets are out of frame.
   const flyingHome = useLingering(section, 900) !== null && !section
 
   return (
-    <div
-      className="hero"
-      data-open={section ? '' : undefined}
-      data-flying-home={flyingHome ? '' : undefined}
-    >
-      <div className="topbar">
+    <div className='hero' data-open={section ? '' : undefined} data-flying-home={flyingHome ? '' : undefined}>
+      <div className='topbar'>
         <Clock />
         {!phone && <ContactLinks links={links} />}
         <ThemeToggle />
       </div>
-      <div className="hero-text">
+      <div className='hero-text'>
         <h1>
           {HERO.name.map((line, i) => (
             <Fragment key={line}>
@@ -125,24 +129,24 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       {ready && phone && (
         <>
           {system}
-          <div className="planet-grid">
+          <div className='planet-grid'>
             {PLANETS.map((planet, i) => (
               <button
                 key={planet.id}
-                ref={(el) => {
+                ref={el => {
                   buttons.current[i] = el
                 }}
-                type="button"
-                className="btn"
+                type='button'
+                className='btn'
                 aria-label={`Open ${planet.section}: ${planet.teaser}`}
                 onClick={() => open(planet.id)}
               >
-                <i style={{ background: planet.accent }} aria-hidden="true" />
+                <i style={{ background: planet.accent }} aria-hidden='true' />
                 {planet.section}
               </button>
             ))}
           </div>
-          <div className="phone-links">
+          <div className='phone-links'>
             <ContactLinks links={links} />
           </div>
         </>
@@ -150,34 +154,34 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
 
       {ready && !phone && (
         <>
-          <div className="planet-labels">
+          <div className='planet-labels'>
             {PLANETS.map((planet, i) => (
               <PlanetButton
                 key={planet.id}
-                ref={(el) => {
+                ref={el => {
                   buttons.current[i] = el
                 }}
                 planet={planet}
                 previewed={preview === i}
                 byKeyboard={byKeyboard}
                 onOpen={() => open(planet.id)}
-                onPreview={(on) => focus(on ? i : null)}
+                onPreview={on => focus(on ? i : null)}
               />
             ))}
           </div>
           {system}
           <PlanetName section={section} />
           {!section && !visited && (
-            <p className="hint">
+            <p className='hint'>
               Pick a planet, or press <kbd>1</kbd>–<kbd>6</kbd>
             </p>
           )}
         </>
       )}
 
-      <p className="credit">
+      <p className='credit'>
         Planet textures:{' '}
-        <a href="https://www.solarsystemscope.com/textures/" rel="noopener">
+        <a href='https://www.solarsystemscope.com/textures/' rel='noopener'>
           Solar System Scope
         </a>
         , CC BY 4.0

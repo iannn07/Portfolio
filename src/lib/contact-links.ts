@@ -11,6 +11,6 @@ export function contactLinks({ github, linkedin, email, resume }: SocialLinks) {
     { label: 'GitHub', href: github },
     { label: 'LinkedIn', href: linkedin },
     { label: 'Email', href: email && `mailto:${email}` },
-    { label: 'Résumé', href: resume },
+    { label: 'Résumé', href: resume }
   ].filter((link): link is { label: string; href: string } => !!link.href)
 }

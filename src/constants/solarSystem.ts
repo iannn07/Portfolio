@@ -1,10 +1,4 @@
-export type SectionId =
-  | 'about'
-  | 'work'
-  | 'what-i-do'
-  | 'skills'
-  | 'organisation'
-  | 'education'
+export type SectionId = 'about' | 'work' | 'what-i-do' | 'skills' | 'organisation' | 'education'
 
 export interface Planet {
   id: SectionId // also the deep-link hash: /home#work
@@ -40,8 +34,7 @@ export const PLANETS: Planet[] = [
     tilt: 0.03,
     spin: 0.02,
     texture: '/textures/2k_mercury.jpg',
-    gradient:
-      'radial-gradient(circle at 36% 32%, #d6d2cc, #8f8a84 50%, #4a4642)',
+    gradient: 'radial-gradient(circle at 36% 32%, #d6d2cc, #8f8a84 50%, #4a4642)'
   },
   {
     id: 'work',
@@ -57,8 +50,7 @@ export const PLANETS: Planet[] = [
     tilt: 177.4,
     spin: 0.01,
     texture: '/textures/2k_venus_atmosphere.jpg',
-    gradient:
-      'radial-gradient(circle at 36% 32%, #f7e6c0, #d9b274 50%, #8a6a36)',
+    gradient: 'radial-gradient(circle at 36% 32%, #f7e6c0, #d9b274 50%, #8a6a36)'
   },
   {
     id: 'what-i-do',
@@ -74,8 +66,7 @@ export const PLANETS: Planet[] = [
     tilt: 23.4,
     spin: 0.12,
     texture: '/textures/2k_earth_daymap.jpg',
-    gradient:
-      'radial-gradient(circle at 36% 32%, #9fd0f5, #2e6cb5 45%, #16386e)',
+    gradient: 'radial-gradient(circle at 36% 32%, #9fd0f5, #2e6cb5 45%, #16386e)'
   },
   {
     id: 'skills',
@@ -91,8 +82,7 @@ export const PLANETS: Planet[] = [
     tilt: 25.2,
     spin: 0.12,
     texture: '/textures/2k_mars.jpg',
-    gradient:
-      'radial-gradient(circle at 36% 30%, #f08a5d, #b5411a 52%, #5e1f07)',
+    gradient: 'radial-gradient(circle at 36% 30%, #f08a5d, #b5411a 52%, #5e1f07)'
   },
   {
     id: 'organisation',
@@ -108,8 +98,7 @@ export const PLANETS: Planet[] = [
     tilt: 3.1,
     spin: 0.29,
     texture: '/textures/2k_jupiter.jpg',
-    gradient:
-      'repeating-linear-gradient(180deg, #c47035 0 9%, #eab870 9% 16%, #d49060 16% 27%, #b86030 27% 34%)',
+    gradient: 'repeating-linear-gradient(180deg, #c47035 0 9%, #eab870 9% 16%, #d49060 16% 27%, #b86030 27% 34%)'
   },
   {
     id: 'education',
@@ -128,9 +117,8 @@ export const PLANETS: Planet[] = [
     ring: {
       inner: 1.24,
       outer: 2.27,
-      texture: '/textures/2k_saturn_ring_alpha.png',
+      texture: '/textures/2k_saturn_ring_alpha.png'
     },
-    gradient:
-      'radial-gradient(circle at 36% 30%, #f5eac8, #e8d09a 45%, #a8803f)',
-  },
+    gradient: 'radial-gradient(circle at 36% 30%, #f5eac8, #e8d09a 45%, #a8803f)'
+  }
 ]

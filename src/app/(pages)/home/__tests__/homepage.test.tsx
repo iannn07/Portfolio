@@ -1,32 +1,20 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { Providers } from '@/components/providers/Providers'
 import Page from '../page'
 
-const PLANET_ORDER = [
-  'About',
-  'Work',
-  'What I do',
-  'Skills',
-  'Organisation',
-  'Education',
-]
+const PLANET_ORDER = ['About', 'Work', 'What I do', 'Skills', 'Organisation', 'Education']
 
 const renderHome = async (hash = '') => {
   window.history.replaceState(null, '', `/home${hash}`)
   const page = await Page()
+
   return render(<Providers>{page}</Providers>)
 }
 
-const section = (name: string) =>
-  within(screen.getByRole('complementary', { name }))
+const section = (name: string) => within(screen.getByRole('complementary', { name }))
 
 beforeEach(() => {
   vi.stubEnv('GITHUB_URL', 'https://github.example/me')
@@ -45,12 +33,10 @@ describe('hero', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Pristian Budi Dharmawan',
-      }),
+        name: 'Pristian Budi Dharmawan'
+      })
     ).toBeVisible()
-    expect(
-      screen.getByText('Backend engineer. Security and architecture.'),
-    ).toBeVisible()
+    expect(screen.getByText('Backend engineer. Security and architecture.')).toBeVisible()
   })
 
   it('shows a live clock in UTC+07:00', async () => {
@@ -62,18 +48,12 @@ describe('hero', () => {
 
   it('links each contact to its own address', async () => {
     await renderHome()
-    const href = (name: string) =>
-      screen.getAllByRole('link', { name }).map((a) => a.getAttribute('href'))
-    expect(new Set(href('GitHub'))).toEqual(
-      new Set(['https://github.example/me']),
-    )
-    expect(new Set(href('LinkedIn'))).toEqual(
-      new Set(['https://linkedin.example/me']),
-    )
+    const href = (name: string) => screen.getAllByRole('link', { name }).map(a => a.getAttribute('href'))
+
+    expect(new Set(href('GitHub'))).toEqual(new Set(['https://github.example/me']))
+    expect(new Set(href('LinkedIn'))).toEqual(new Set(['https://linkedin.example/me']))
     expect(new Set(href('Email'))).toEqual(new Set(['mailto:me@mail.example']))
-    expect(new Set(href('Résumé'))).toEqual(
-      new Set(['https://cv.example/cv.pdf']),
-    )
+    expect(new Set(href('Résumé'))).toEqual(new Set(['https://cv.example/cv.pdf']))
   })
 
   it('hides a contact link that is not configured', async () => {
@@ -89,15 +69,15 @@ const panel = () => screen.queryByRole('complementary')
 
 const onPhone = () =>
   vi.mocked(window.matchMedia).mockImplementation(
-    (query) =>
+    query =>
       ({
         matches: query.includes('max-width'),
         media: query,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
         addListener: vi.fn(),
-        removeListener: vi.fn(),
-      }) as unknown as MediaQueryList,
+        removeListener: vi.fn()
+      }) as unknown as MediaQueryList
   )
 
 describe('the content of each section', () => {
@@ -110,17 +90,16 @@ describe('the content of each section', () => {
   it('states the five facts in About, without a local time', async () => {
     await renderHome('#about')
     const about = section('About')
-    expect(about.getAllByRole('term').map((t) => t.textContent)).toEqual([
+
+    expect(about.getAllByRole('term').map(t => t.textContent)).toEqual([
       'Role',
       'Experience',
       'Sectors',
       'Focus',
-      'Languages',
+      'Languages'
     ])
     expect(about.getByText('Almost 3 years, since February 2024')).toBeVisible()
-    expect(
-      about.getByText('System architecture, software engineering, DevOps'),
-    ).toBeVisible()
+    expect(about.getByText('System architecture, software engineering, DevOps')).toBeVisible()
     expect(about.queryByText(/UTC/)).toBeNull()
   })
 
@@ -128,71 +107,66 @@ describe('the content of each section', () => {
     await renderHome('#work')
     const work = section('Work')
     const entries = work.getAllByRole('article')
+
     const expected = [
       ['Aug 2026 to present', 'ClaimMind', 'Backend Engineer'],
       ['2026 to present', 'Gaussian', 'Founding Engineer, part-time'],
       ['Jun 2026 to Aug 2026', 'ClaimMind', 'Backend Engineer, part-time'],
       ['Jun 2025 to Aug 2026', 'PT Kalbe Farma Tbk', 'Software Engineer'],
-      [
-        'Feb 2024 to Jun 2025',
-        'PT Kalbe Farma Tbk',
-        'Software Engineer, internship',
-      ],
+      ['Feb 2024 to Jun 2025', 'PT Kalbe Farma Tbk', 'Software Engineer, internship']
     ]
+
     expect(entries).toHaveLength(expected.length)
     entries.forEach((entry, i) => {
       const [when, company, role] = expected[i]
       const name = within(entry).getByRole('heading', { name: company })
       const title = within(entry).getByText(role)
+
       expect(within(entry).getByText(when)).toBeVisible()
-      expect(
-        name.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy()
+      expect(name.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
   })
 
   it('backs the four What I do areas with evidence', async () => {
     await renderHome('#what-i-do')
     const areas = section('What I do').getAllByRole('article')
-    expect(
-      areas.map((a) => within(a).getByRole('heading').textContent),
-    ).toEqual([
+
+    expect(areas.map(a => within(a).getByRole('heading').textContent)).toEqual([
       'System architecture',
       'Application security',
       'Backend and data',
-      'Regulated delivery and people',
+      'Regulated delivery and people'
     ])
-    areas.forEach((a) =>
-      expect(within(a).getAllByRole('listitem').length).toBeGreaterThan(0),
-    )
+    areas.forEach(a => expect(within(a).getAllByRole('listitem').length).toBeGreaterThan(0))
   })
 
   it('says where each skill group was used, except Languages', async () => {
     await renderHome('#skills')
     const groups = section('Skills').getAllByRole('article')
+
     const used = Object.fromEntries(
-      groups.map((g) => [
-        within(g).getByRole('heading').textContent,
-        within(g).queryByText(/^Used for:/) !== null,
-      ]),
+      groups.map(g => [within(g).getByRole('heading').textContent, within(g).queryByText(/^Used for:/) !== null])
     )
+
     expect(used).toEqual({
       'Architecture and analysis': true,
       Security: true,
       'Consulting and delivery': true,
       Technical: true,
       'AI and compliance': true,
-      Languages: false,
+      Languages: false
     })
   })
 
   it('shows Organisation and Education from the CV', async () => {
     await renderHome('#organisation')
     const org = section('Organisation')
+
     expect(org.getByText('Chapter Lead')).toBeVisible()
     expect(org.getByText(/20 to 500\+ members within 1 year/)).toBeVisible()
     await userEvent.keyboard('6')
     const edu = section('Education')
+
     expect(edu.getByRole('heading', { name: 'BINUS University' })).toBeVisible()
     expect(edu.getByText(/Summa cum laude, GPA 3.94 \/ 4.00/)).toBeVisible()
   })
@@ -201,36 +175,34 @@ describe('the content of each section', () => {
     'carries none of the dropped content in %s',
     async (_, key) => {
       const { container } = await renderHome()
+
       await userEvent.keyboard(key)
       expect(container.textContent).not.toMatch(
-        /Weeknd|Weekend|Best Paper|case stud|Ventures|Proof|Stealth|Meridian|ChironDB|Jakarta|spell|wizard/i,
+        /Weeknd|Weekend|Best Paper|case stud|Ventures|Proof|Stealth|Meridian|ChironDB|Jakarta|spell|wizard/i
       )
-    },
+    }
   )
 })
 
 describe('opening a section', () => {
   it('offers the six planets in order from the Sun', async () => {
     await renderHome()
-    expect(planets().map((b) => b.getAttribute('aria-label'))).toEqual([
+    expect(planets().map(b => b.getAttribute('aria-label'))).toEqual([
       'Open About: Profile, almost 3 years',
       'Open Work: ClaimMind, Gaussian, Kalbe Farma',
       'Open What I do: System architecture, security, backend',
       'Open Skills: 6 groups, and where each was used',
       'Open Organisation: GDSC BINUS Malang, Chapter Lead',
-      'Open Education: BINUS University, summa cum laude',
+      'Open Education: BINUS University, summa cum laude'
     ])
   })
 
-  it.each(PLANET_ORDER.map((name, i) => [name, i] as const))(
-    'opens %s from its planet',
-    async (name, i) => {
-      await renderHome()
-      expect(panel()).toBeNull()
-      await userEvent.click(planets()[i])
-      expect(panel()).toHaveAccessibleName(name)
-    },
-  )
+  it.each(PLANET_ORDER.map((name, i) => [name, i] as const))('opens %s from its planet', async (name, i) => {
+    await renderHome()
+    expect(panel()).toBeNull()
+    await userEvent.click(planets()[i])
+    expect(panel()).toHaveAccessibleName(name)
+  })
 
   it('opens the section named in a deep link', async () => {
     await renderHome('#work')
@@ -254,10 +226,7 @@ describe('opening a section', () => {
 
   it.each([
     ['Esc', () => userEvent.keyboard('{Escape}')],
-    [
-      'Close',
-      () => userEvent.click(screen.getByRole('button', { name: /^Close/ })),
-    ],
+    ['Close', () => userEvent.click(screen.getByRole('button', { name: /^Close/ }))]
   ])('closes a deep-linked section with %s', async (_, close) => {
     await renderHome('#skills')
     await close()
@@ -268,6 +237,7 @@ describe('opening a section', () => {
   it('goes back only once when Close is pressed twice quickly', async () => {
     // jsdom merges quick back() calls, where a browser would leave the site.
     const back = vi.spyOn(window.history, 'back')
+
     await renderHome()
     await userEvent.click(planets()[1])
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -305,7 +275,7 @@ describe('previews', () => {
     await userEvent.hover(planets()[3])
     await waitFor(() => expect(teaser()).toBeNull())
     await userEvent.unhover(planets()[3])
-    await new Promise((done) => setTimeout(done, 100))
+    await new Promise(done => setTimeout(done, 100))
     expect(teaser()).toBeNull()
   })
 
@@ -313,6 +283,7 @@ describe('previews', () => {
     await renderHome()
     await userEvent.hover(planets()[3])
     const skills = '6 groups, and where each was used'
+
     await waitFor(() => expect(screen.queryByText(skills)).toBeVisible())
     while (document.activeElement !== planets()[1]) await userEvent.tab()
     expect(teaser()).toBeVisible()
@@ -323,13 +294,12 @@ describe('previews', () => {
     // Chrome calls focus returned from a removed panel :focus-visible, even
     // after a mouse click; jsdom does not.
     const matches = Element.prototype.matches
-    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
-      this: Element,
-      selector: string,
-    ) {
+
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector: string) {
       return selector === ':focus-visible' || matches.call(this, selector)
     })
     const user = userEvent.setup()
+
     await renderHome()
     await user.click(planets()[1])
     await user.click(screen.getByRole('button', { name: /^Close/ }))
@@ -339,14 +309,11 @@ describe('previews', () => {
 })
 
 describe('moving between sections', () => {
-  it.each(PLANET_ORDER.map((name, i) => [String(i + 1), name]))(
-    'opens with key %s: %s',
-    async (key, name) => {
-      await renderHome()
-      await userEvent.keyboard(key)
-      expect(panel()).toHaveAccessibleName(name)
-    },
-  )
+  it.each(PLANET_ORDER.map((name, i) => [String(i + 1), name]))('opens with key %s: %s', async (key, name) => {
+    await renderHome()
+    await userEvent.keyboard(key)
+    expect(panel()).toHaveAccessibleName(name)
+  })
 
   it('leaves browser shortcuts alone', async () => {
     await renderHome()
@@ -357,21 +324,22 @@ describe('moving between sections', () => {
   it('walks all six with Next and wraps', async () => {
     await renderHome('#about')
     const seen: (string | null)[] = []
+
     for (let i = 0; i < 6; i++) {
       const next = screen.getByRole('button', { name: /^Next section/ })
       const promised = next.getAttribute('aria-label')!.split(': ')[1]
+
       await userEvent.click(next)
       expect(panel()).toHaveAccessibleName(promised)
       seen.push(promised)
     }
+
     expect(seen).toEqual([...PLANET_ORDER.slice(1), 'About'])
   })
 
   it('wraps backwards with Previous', async () => {
     await renderHome('#about')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Previous section: Education' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Previous section: Education' }))
     expect(panel()).toHaveAccessibleName('Education')
   })
 
@@ -408,7 +376,7 @@ describe('moving between sections', () => {
     await userEvent.keyboard('1')
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.keyDown(window, { key: '2' })
-    await new Promise((done) => setTimeout(done, 400))
+    await new Promise(done => setTimeout(done, 400))
     expect(panel()).toHaveAccessibleName('Work')
     expect(window.location.hash).toBe('#work')
   })
@@ -416,6 +384,7 @@ describe('moving between sections', () => {
   it('names the controls until a section has been opened', async () => {
     await renderHome()
     const hint = () => screen.queryByText(/Pick a planet, or press/)
+
     expect(hint()).toHaveTextContent('Pick a planet, or press 1–6')
     await userEvent.keyboard('1{Escape}')
     await waitFor(() => expect(panel()).toBeNull())
@@ -429,13 +398,14 @@ describe('on a phone', () => {
   it('offers a button per section and the contact links', async () => {
     onPhone()
     await renderHome()
-    expect(planets().map((b) => b.textContent)).toEqual(PLANET_ORDER)
+    expect(planets().map(b => b.textContent)).toEqual(PLANET_ORDER)
     expect(screen.getAllByRole('link', { name: 'GitHub' })[0]).toBeVisible()
   })
 
   it('opens a section as a named modal dialog', async () => {
     onPhone()
     const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal')
+
     await renderHome()
     await userEvent.click(planets()[5])
     expect(dialog()).toHaveAccessibleName('Education')
@@ -444,15 +414,9 @@ describe('on a phone', () => {
 
   it.each([
     ['Esc', () => userEvent.keyboard('{Escape}')],
-    [
-      'the button',
-      () => userEvent.click(screen.getByRole('button', { name: /^Close/ })),
-    ],
-    [
-      'the phone’s own Back gesture',
-      () => fireEvent(dialog()!, new Event('close')),
-    ],
-    ['the backdrop', () => userEvent.click(dialog()!)],
+    ['the button', () => userEvent.click(screen.getByRole('button', { name: /^Close/ }))],
+    ['the phone’s own Back gesture', () => fireEvent(dialog()!, new Event('close'))],
+    ['the backdrop', () => userEvent.click(dialog()!)]
   ])('closes with %s and returns focus', async (_, close) => {
     onPhone()
     await renderHome()
@@ -467,8 +431,6 @@ describe('without WebGL', () => {
   it('skips the intro and shows the name', async () => {
     document.documentElement.dataset.intro = 'waiting'
     await renderHome()
-    await waitFor(() =>
-      expect(document.documentElement.dataset.intro).toBeUndefined(),
-    )
+    await waitFor(() => expect(document.documentElement.dataset.intro).toBeUndefined())
   })
 })

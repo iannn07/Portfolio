@@ -1,18 +1,10 @@
 import type { SectionId } from '@/constants/solarSystem'
-import {
-  ABOUT,
-  EDUCATION,
-  ORGANISATION,
-  SKILLS,
-  WHAT_I_DO,
-  WORK,
-  type Entry,
-} from '@/contents/portfolio'
+import { ABOUT, EDUCATION, ORGANISATION, SKILLS, WHAT_I_DO, WORK, type Entry } from '@/contents/portfolio'
 
 function Points({ items }: { items: string[] }) {
   return (
     <ul>
-      {items.map((item) => (
+      {items.map(item => (
         <li key={item}>{item}</li>
       ))}
     </ul>
@@ -22,9 +14,9 @@ function Points({ items }: { items: string[] }) {
 function Entries({ entries }: { entries: Entry[] }) {
   return entries.map(({ when, company, role, points }) => (
     <article key={when + company}>
-      <p className="when">{when}</p>
+      <p className='when'>{when}</p>
       <h3>{company}</h3>
-      <p className="role">{role}</p>
+      <p className='role'>{role}</p>
       <Points items={points} />
     </article>
   ))
@@ -33,7 +25,7 @@ function Entries({ entries }: { entries: Entry[] }) {
 function AboutBody() {
   return (
     <>
-      <p className="principle">{ABOUT.principle}</p>
+      <p className='principle'>{ABOUT.principle}</p>
       <dl>
         {ABOUT.facts.map(({ label, value }) => (
           <div key={label}>
@@ -42,7 +34,7 @@ function AboutBody() {
           </div>
         ))}
       </dl>
-      {ABOUT.paragraphs.map((text) => (
+      {ABOUT.paragraphs.map(text => (
         <p key={text}>{text}</p>
       ))}
     </>
@@ -63,8 +55,8 @@ function SkillsBody() {
   return SKILLS.map(({ name, skills, usedFor }) => (
     <article key={name}>
       <h3>{name}</h3>
-      <ul className="tags">
-        {skills.map((skill) => (
+      <ul className='tags'>
+        {skills.map(skill => (
           <li key={skill}>{skill}</li>
         ))}
       </ul>
@@ -79,10 +71,10 @@ const BODIES: Record<SectionId, React.ReactNode> = {
   'what-i-do': <WhatIDoBody />,
   skills: <SkillsBody />,
   organisation: <Entries entries={ORGANISATION} />,
-  education: <Entries entries={EDUCATION} />,
+  education: <Entries entries={EDUCATION} />
 }
 
 /** One section's content, shared by the panel and the page below the scene. */
 export default function SectionBody({ id }: { id: SectionId }) {
-  return <div className="section-body">{BODIES[id]}</div>
+  return <div className='section-body'>{BODIES[id]}</div>
 }

@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+
 import type { Planet } from '@/constants/solarSystem'
 
 interface Props {
@@ -16,13 +17,15 @@ interface Props {
  */
 export default function PlanetButton(props: Props) {
   const { ref, planet, previewed, byKeyboard, onOpen, onPreview } = props
+
   return (
     <button
       ref={ref}
-      type="button"
-      className="planet-label"
+      type='button'
+      className='planet-label'
       aria-label={`Open ${planet.section}: ${planet.teaser}`}
       onClick={onOpen}
+
       // Focus that returns after a mouse close must not open the preview, and
       // browsers call that focus :focus-visible too.
       onFocus={() => onPreview(byKeyboard())}

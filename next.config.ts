@@ -8,10 +8,10 @@ const nextConfig: NextConfig = {
         source: '/',
         destination: '/home',
         permanent: true,
-        locale: false,
-      },
+        locale: false
+      }
     ]
-  },
+  }
 }
 
 export default nextConfig

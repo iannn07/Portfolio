@@ -8,7 +8,7 @@ interface ProvidersProps {
 
 export function Providers({ children }: ProvidersProps) {
   return (
-    <ThemeProvider attribute="data-theme" defaultTheme="dark" disableTransitionOnChange>
+    <ThemeProvider attribute='data-theme' defaultTheme='dark' disableTransitionOnChange>
       {children}
     </ThemeProvider>
   )

@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+build
+package-lock.json
+/public
+next-env.d.ts
+
+# Written by hand or by agents, some of it protected: not ours to reflow
+*.md
+*.mdc
+.claude
+.cursor
+.gunawan
+.omc
+.superpowers

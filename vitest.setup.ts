@@ -11,8 +11,9 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
     addListener: vi.fn(),
     removeListener: vi.fn(),
-    dispatchEvent: vi.fn(),
+    dispatchEvent: vi.fn()
   }))
+
   // jsdom logs "not implemented" here; null is what a browser without WebGL returns.
   HTMLCanvasElement.prototype.getContext = vi.fn(() => null) as never
 })
@@ -28,6 +29,7 @@ class NoopObserver {
 }
 vi.stubGlobal('ResizeObserver', NoopObserver)
 vi.stubGlobal('IntersectionObserver', NoopObserver)
+
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true
 }

@@ -2,10 +2,7 @@
   "mcpServers": {
     "mcp-obsidian": {
       "command": "C:\\Users\\LENOVO\\AppData\\Local\\Microsoft\\WinGet\\Links\\uvx.exe",
-      "args": [
-        "--system-certs",
-        "mcp-obsidian"
-      ],
+      "args": ["--system-certs", "mcp-obsidian"],
       "env": {
         "OBSIDIAN_API_KEY": "155b1eb07e4a298668abb2ebdac886dffa92a84a51f961f88839d27b101fd31b",
         "OBSIDIAN_HOST": "127.0.0.1",

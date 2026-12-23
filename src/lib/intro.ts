@@ -13,6 +13,7 @@ export function getIntroStage(): string | undefined {
 
 export function setIntroStage(stage: IntroStage | null) {
   const { dataset } = document.documentElement
+
   if (stage) dataset.intro = stage
   else delete dataset.intro
 }

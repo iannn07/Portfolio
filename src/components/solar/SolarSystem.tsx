@@ -1,13 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState, type RefObject } from 'react'
+
 import type { SectionId } from '@/constants/solarSystem'
 import { createFlatSystem } from '@/lib/solar-system/flat'
 import { setIntroStage } from '@/lib/intro'
-import type {
-  SolarSystemOptions,
-  SolarSystemView,
-} from '@/lib/solar-system/view'
+import type { SolarSystemOptions, SolarSystemView } from '@/lib/solar-system/view'
 
 interface Props {
   scene: boolean // three.js, or the CSS system
@@ -21,6 +19,7 @@ interface Props {
 const MAX_REBUILDS = 3 // of a scene that lost WebGL, before settling for less
 const MAX_RETRIES = 3 // of the scene, from the CSS system
 const STABLE = 30_000 // ms a scene must last for earlier losses to be forgiven
+
 const DESCRIPTION =
   'Solar system: six planets, Mercury to Saturn, orbit the Sun; each planet opens a section of the portfolio'
 
@@ -38,6 +37,7 @@ export default function SolarSystem(props: Props) {
   // Read through a ref, so that new handlers never rebuild the system. They can
   // be new on every render: production builds inline functions into components.
   const handlers = useRef({ onOpen, onHover })
+
   useEffect(() => {
     handlers.current = { onOpen, onHover }
   }, [onOpen, onHover])
@@ -46,25 +46,29 @@ export default function SolarSystem(props: Props) {
     let created: SolarSystemView | undefined
     let cancelled = false
     let stable: ReturnType<typeof setTimeout> | undefined
+
     const options: SolarSystemOptions = {
       mount: mountRef.current!,
-      labels: labels?.current.filter((label) => label !== null) ?? [],
-      onOpen: (id) => handlers.current.onOpen(id),
-      onHover: (index) => handlers.current.onHover(index),
+      labels: labels?.current.filter(label => label !== null) ?? [],
+      onOpen: id => handlers.current.onOpen(id),
+      onHover: index => handlers.current.onHover(index)
     }
+
     const start = async () => {
       if (!flat) {
         const { createSolarScene } = await import('@/lib/solar-system/scene')
+
         if (cancelled) return
         created = createSolarScene({
           ...options,
           caption: captionRef.current!,
+
           // Usually WebGL is back at once: draw the scene again, and fall back
           // to the plain planets when it cannot start or keeps failing.
           onLost: () => {
-            if (rebuilds.current++ < MAX_REBUILDS) setAttempt((n) => n + 1)
+            if (rebuilds.current++ < MAX_REBUILDS) setAttempt(n => n + 1)
             else setLost(true)
-          },
+          }
         })
         stable = setTimeout(() => {
           rebuilds.current = retries.current = 0
@@ -73,11 +77,14 @@ export default function SolarSystem(props: Props) {
         setIntroStage(null) // only the scene can play it
         created = createFlatSystem(options)
       }
+
       setView(created)
     }
+
     start().catch(() => {
       if (!cancelled) setLost(true)
     })
+
     return () => {
       cancelled = true
       clearTimeout(stable)
@@ -90,10 +97,12 @@ export default function SolarSystem(props: Props) {
   // Losing WebGL is often temporary, so the fallback is not for good.
   useEffect(() => {
     if (!lost || retries.current >= MAX_RETRIES) return
+
     const timer = setTimeout(() => {
       retries.current++
       setLost(false)
     }, 2000)
+
     return () => clearTimeout(timer)
   }, [lost])
 
@@ -102,13 +111,8 @@ export default function SolarSystem(props: Props) {
 
   return (
     <>
-      <div
-        ref={mountRef}
-        className="system"
-        role="img"
-        aria-label={DESCRIPTION}
-      />
-      <p ref={captionRef} className="era" aria-hidden="true" />
+      <div ref={mountRef} className='system' role='img' aria-label={DESCRIPTION} />
+      <p ref={captionRef} className='era' aria-hidden='true' />
     </>
   )
 }
