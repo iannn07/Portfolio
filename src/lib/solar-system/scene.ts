@@ -13,6 +13,7 @@ import {
   orbitAngles,
   placeSunLabel,
   runWhileVisible,
+  spaceIn,
   SUN,
   trackPointer,
   type SolarSystemOptions,
@@ -324,9 +325,10 @@ export function createSolarScene(
 
   /** Pull home back until the orbits fit, then centre it in the free space. */
   const fitHome = () => {
+    const space = spaceIn(options)
     const margin = wide ? 24 : 10
-    const top = wide ? 68 : 8 // clear of the top bar
-    const bottom = height - (wide ? 104 : 8) // clear of the hints
+    const top = wide ? 68 : space.top + 8 // clear of the top bar
+    const bottom = wide ? height - 104 : space.top + space.height - 8 // clear of the hints
     const offsetX = wide ? -width * 0.16 : 0
 
     for (let scale = 0.5; scale < MAX_HOME_SCALE; scale += 0.02) {
@@ -363,10 +365,16 @@ export function createSolarScene(
 
     position.y = size * 1.6 + 0.5
 
-    // Centre the planet in the space the drawer leaves; see .drawer.
-    const x = wide ? Math.min(width * 0.45, 520) / 2 : 0
+    // Centre the planet in the space the panel leaves; see .drawer and .sheet.
+    if (wide) return { position, look: target, view: { x: Math.min(width * 0.45, 520) / 2, y: 0 } }
 
-    return { position, look: target, view: { x, y: 0 } }
+    // The sheet leaves a fifth of the height: stand back until the planet's
+    // radius is 0.08 of it.
+    const distance = size / (0.08 * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)))
+
+    position.sub(target).setLength(distance).add(target)
+
+    return { position, look: target, view: { x: 0, y: height * 0.4 } }
   }
 
   const travel = (duration: number) => {
@@ -434,6 +442,7 @@ export function createSolarScene(
   })
 
   resize.observe(mount)
+  if (options.space) resize.observe(options.space)
 
   let frames = 0
   let elapsed = 0

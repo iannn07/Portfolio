@@ -24,6 +24,9 @@ export interface SolarSystemOptions {
 
   /** Kept under the Sun. */
   sunLabel?: HTMLElement | null
+
+  /** The part of the mount that nothing covers. All of it, when left out. */
+  space?: HTMLElement | null
 }
 
 /** Stands for the Sun wherever a planet's index is expected. */
@@ -58,6 +61,15 @@ export function isStill() {
 /** How much of the gap to close this frame, whatever the frame rate. */
 export function easing(pace: number, dt: number) {
   return 1 - Math.exp(-pace * dt)
+}
+
+/** Where the free space is, in pixels from the mount's top left. */
+export function spaceIn({ mount, space }: SolarSystemOptions) {
+  if (!space) return { left: 0, top: 0, width: mount.clientWidth, height: mount.clientHeight }
+  const from = mount.getBoundingClientRect()
+  const { left, top, width, height } = space.getBoundingClientRect()
+
+  return { left: left - from.left, top: top - from.top, width, height }
 }
 
 /** Calls back each frame, but only while the element can be seen. */

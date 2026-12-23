@@ -6,6 +6,7 @@ import {
   orbitAngles,
   placeSunLabel,
   runWhileVisible,
+  spaceIn,
   SUN,
   trackPointer,
   type SolarSystemOptions,
@@ -65,8 +66,12 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
     width = mount.clientWidth
     height = mount.clientHeight
     if (!width) return
-    center = { x: width * (wide ? 0.64 : 0.5), y: height * 0.5 }
-    const reach = wide ? Math.min(width * 0.3, height * 0.6) : Math.min(width, height) * 0.44
+    const space = spaceIn(options)
+
+    center = wide
+      ? { x: width * 0.64, y: height * 0.5 }
+      : { x: space.left + space.width / 2, y: space.top + space.height / 2 }
+    const reach = wide ? Math.min(width * 0.3, height * 0.6) : Math.min(space.width, space.height) * 0.44
 
     orbits = PLANETS.map(p => {
       const rx = reach * (0.28 + (0.72 * p.orbitRadius) / OUTERMOST)
@@ -90,6 +95,7 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
   const resize = new ResizeObserver(layout)
 
   resize.observe(mount)
+  if (options.space) resize.observe(options.space)
   layout()
 
   const stop = runWhileVisible(mount, dt => {

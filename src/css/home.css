@@ -711,6 +711,89 @@ body:has(.sheet) {
 .section-body ul:not(.tags) li + li {
   margin-top: 8px;
 }
+.section-body .logo {
+  display: block;
+  margin-bottom: 12px;
+}
+.section-body .logo img {
+  width: auto;
+  height: 36px;
+}
+/* Its name is set small beside a large mark. */
+.section-body .logo img[src*='claimmind'] {
+  height: 50px;
+}
+[data-theme='light'] .logo [data-for-theme='dark'],
+:root:not([data-theme='light']) .logo [data-for-theme='light'] {
+  display: none;
+}
+.section-body figure {
+  margin: 14px 0;
+}
+.section-body figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  outline: 1px solid rgb(255 255 255 / 0.1);
+  outline-offset: -1px;
+}
+[data-theme='light'] .section-body figure img {
+  outline-color: rgb(0 0 0 / 0.1);
+}
+.section-body figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.section-body h4 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--primary);
+  text-wrap: balance;
+}
+/* A dot for each role, and a line down to the one before it. */
+.section-body .timeline {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.section-body .timeline > li {
+  position: relative;
+  padding-left: 24px;
+}
+.section-body .timeline > li + li {
+  margin-top: 24px;
+}
+.section-body .timeline > li::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--secondary);
+}
+.section-body .timeline > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: -24px;
+  left: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border);
+}
+.section-body .achievement {
+  margin-top: 20px;
+}
+.section-body .achievement .detail {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
 .section-body .principle {
   font-family: var(--display);
   font-size: 26px;
@@ -778,10 +861,20 @@ body:has(.sheet) {
     padding: 8px 20px 12px;
   }
   .topbar,
-  .hero-text,
-  .system {
+  .hero-text {
     position: relative;
     inset: auto;
+  }
+  /* Space fills the screen; everything else floats over it. */
+  .system {
+    z-index: 0;
+  }
+  .dock,
+  .sun-hint,
+  .phone-links,
+  .credit {
+    position: relative;
+    z-index: 1;
   }
   .clock {
     padding: 0;
@@ -789,14 +882,12 @@ body:has(.sheet) {
   .hero-text {
     margin-top: 12px;
   }
-  .system {
+  /* What they leave free, for the planets to sit in. */
+  .system-space {
     flex: 1 1 0;
     min-height: 0;
-    margin: 8px -20px;
-  }
-  .system canvas {
-    position: absolute;
-    inset: 0;
+    margin: 8px 0;
+    pointer-events: none;
   }
   .hero-text p {
     margin-top: 8px;
@@ -810,7 +901,7 @@ body:has(.sheet) {
     border: 1px solid var(--border);
     border-radius: 20px;
     padding: 6px;
-    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
   }
   .planet-grid button {
     display: grid;
@@ -860,9 +951,6 @@ body:has(.sheet) {
     font-size: 15px;
     color: var(--secondary);
   }
-  .dock {
-    position: relative;
-  }
   /* A bubble over the system, pointing down at the dock. */
   .guide {
     top: auto;
@@ -902,7 +990,7 @@ body:has(.sheet) {
     rotate: 45deg;
   }
   .credit {
-    position: static;
+    inset: auto;
     margin-top: 4px;
   }
 }

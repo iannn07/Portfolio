@@ -94,6 +94,31 @@ describe('pointing at a planet', () => {
   })
 })
 
+describe('a system that fills the screen behind other things', () => {
+  it('centres itself in the space they leave free', async () => {
+    const seen = handlers()
+    const space = document.createElement('div')
+
+    // 800 by 600, with 100 taken above and 300 below.
+    space.getBoundingClientRect = () => new DOMRect(0, 100, 800, 200)
+    render(
+      <div>
+        <SolarSystem scene={false} section={null} preview={null} space={{ current: space }} {...seen} />
+      </div>
+    )
+    await waitFor(() => expect(drawing()).not.toBeNull())
+    await planetAt(0)
+    fireEvent.click(drawing()!, { clientX: 400, clientY: 200 })
+    expect(seen.onPlay).toHaveBeenCalledOnce() // the Sun is there
+
+    // And its outermost planet stays inside.
+    const [, y] = await planetAt(5)
+
+    expect(y).toBeGreaterThan(100)
+    expect(y).toBeLessThan(300)
+  })
+})
+
 describe('the Sun', () => {
   // The CSS system puts it in the middle of the 800 by 600 mount.
   const sun = { clientX: 400, clientY: 300 }

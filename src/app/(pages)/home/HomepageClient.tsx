@@ -63,6 +63,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
   // way in, and it is there for keyboards and screen readers too.
   const playRef = useRef<HTMLAnchorElement>(null)
   const sunLabel = useRef<HTMLSpanElement>(null)
+  const space = useRef<HTMLDivElement>(null)
   const play = useCallback(() => playRef.current?.click(), [])
 
   const byKeyboard = useLastInput()
@@ -143,10 +144,13 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       onHover={hover}
       onPlay={play}
       sunLabel={phone ? undefined : sunLabel}
+      space={phone ? space : undefined}
     />
   )
 
-  const invitation = !section && (
+  // On phones it stays, behind the sheet: its leaving would resize the planets'
+  // space, and cut short the flight to the one that opens.
+  const invitation = (phone || !section) && (
     <Link
       ref={playRef}
       href='/play'
@@ -220,6 +224,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       {ready && phone && (
         <>
           {system}
+          <div ref={space} className='system-space' />
           <div className='dock'>
             {guidePopover}
             <div className='planet-grid'>

@@ -74,7 +74,7 @@ Rebuild the homepage to match the approved concept.
 1. As a recruiter, I want the name and one role line ("Backend engineer. Security and architecture.") on the first screen, so that I know who this is in five seconds.
 2. As a recruiter, I want quick facts at the top of About, so that I can screen without reading paragraphs. The facts are role, experience ("Almost 3 years, since February 2024"), sectors, focus ("System architecture, software engineering, DevOps") and languages.
 3. As a recruiter, I want experience written with digits ("almost 3 years", "within 1 year", "28 API endpoints"), so that numbers are scannable.
-4. As a recruiter, I want every role on the CV listed newest first, so that I see the full timeline. That is ClaimMind, Gaussian (part-time), ClaimMind (part-time), PT Kalbe Farma Tbk, and the Kalbe Farma internship.
+4. As a recruiter, I want every role on the CV listed newest first, so that I see the full timeline. That is ClaimMind, Gaussian, PT Kalbe Farma Tbk, and the Kalbe Farma internship. *(Changed 2026-12-23, owner: one entry per company, with its roles on a timeline, and no "part-time" label.)*
 5. As a recruiter, I want each work entry to show the company name first and the role second, so that I can match employers at a glance.
 6. As a recruiter, I want dates on every entry, so that I can judge tenure and overlap.
 7. As a hiring manager, I want the full CV bullets for each role, with their numbers, so that I can judge scope. Examples: 288 tests, a 12-hospital group, 3 business units, 150+ flows, 7 interns.
@@ -95,7 +95,7 @@ Rebuild the homepage to match the approved concept.
 12. As a recruiter, I want an Organisation section for the GDSC BINUS Malang Chapter Lead role, so that I see leadership outside paid work. It covers growth from 20 to 500+ members, a 26-person team, 8 events and 1,000+ attendees.
 13. As a recruiter, I want an Education section, so that I can confirm the degree. It shows BINUS University, Computer Science, summa cum laude, GPA 3.94 / 4.00, Sep 2021 to Aug 2025.
 14. As a recruiter, I want working GitHub, LinkedIn, Email and Résumé links in the top bar, so that I can follow up immediately.
-15. As a recruiter, I want only facts that are on the CV, so that the site and the CV never contradict each other.
+15. As a recruiter, I want only facts that are on the CV, so that the site and the CV never contradict each other. *(Changed 2026-12-23, owner: the owner's own records count too, for the thesis and the award. Security methods, findings and incidents stay off the site.)*
 16. As a recruiter outside Indonesia, I want a small live clock in the top bar showing "HH:MM UTC+07:00", so that I know a sensible time to reach out without a city being published.
 17. As a recruiter, I want the same content as one plain scrolling page under the scene, so that I can read everything without operating the 3D scene.
 18. As a recruiter, I want the page title and description to name the role and focus, so that search and link previews are accurate.
@@ -202,10 +202,10 @@ orbit speeds, inner to outer: .2, .15, .12, .095, .06, .045 rad/s
 ```
 
 **The content module replaces the old wizard-voice content.** It exports typed data only, as the project convention requires: About facts and paragraphs, What I do areas with evidence, skill groups with "used for" notes, work entries, organisation entries and education entries. Rules:
-- Every fact traces to the October 2026 CV.
+- Every fact traces to the October 2026 CV, or to the owner's own records. *(Changed 2026-12-23, owner: see story 15.)*
 - Numbers are digits.
 - Gaussian is a work entry named "Gaussian" with the CV's bullets only. Product names like Gauss Meridian and ChironDB are not used.
-- No case studies, no Weeknd, no Best Paper Award, and no local time inside About.
+- No case studies, no Weeknd, and no local time inside About. *(Changed 2026-12-23, owner: the Best Paper Award is now in Education.)*
 
 **Entry shape.** Dates, company, role and bullets. The company always renders first, the role second.
 
@@ -330,7 +330,7 @@ Never assert three.js internals, GSAP timelines, shader uniforms or component st
 - About shows the five facts with "Almost 3 years" and "System architecture, software engineering, DevOps", and no local time.
 - Skills shows six groups, each with a "Used for" line except Languages.
 - Organisation and Education show their CV entries.
-- No text from the dropped content appears: Weeknd, Best Paper, case studies, "Ventures", "Proof".
+- No text from the dropped content appears: Weeknd, case studies, "Ventures", "Proof".
 - A contact link whose value is missing is not rendered.
 - A deep-link hash opens its section on load.
 - On a phone-width viewport, a section opens in a dialog with an accessible name, and Esc closes it.
@@ -354,7 +354,7 @@ The concept artifact's interactions are the acceptance reference.
 
 - Any change to the hero layout beyond the concept. The Golden Circle redesign (ring words, a "Start with why" button, a left text column) was tried and rejected.
 - Case studies or a "Proof" section.
-- Weeknd, the Best Paper Award, and any content not on the October 2026 CV.
+- Weeknd, and any content that traces to neither the October 2026 CV nor the owner's own records.
 - City, country, availability, phone number, or reasons for leaving any role.
 - Naming internal Gaussian products.
 - Editing `.env`, `.env*`, `CLAUDE.md`, `.gunawan/**` or `.claude/settings.json`. These are protected; the owner makes those changes.

@@ -104,17 +104,14 @@ describe('the content of each section', () => {
     expect(about.queryByText(/UTC/)).toBeNull()
   })
 
-  it('lists every role newest first, company before role', async () => {
+  it('shows each company once, newest first, company before role', async () => {
     await renderHome('#work')
-    const work = section('Work')
-    const entries = work.getAllByRole('article')
+    const entries = section('Work').getAllByRole('article')
 
     const expected = [
-      ['Aug 2026 to present', 'ClaimMind', 'Backend Engineer'],
-      ['2026 to present', 'Gaussian', 'Founding Engineer, part-time'],
-      ['Jun 2026 to Aug 2026', 'ClaimMind', 'Backend Engineer, part-time'],
-      ['Jun 2025 to Aug 2026', 'PT Kalbe Farma Tbk', 'Software Engineer'],
-      ['Feb 2024 to Jun 2025', 'PT Kalbe Farma Tbk', 'Software Engineer, internship']
+      ['Jun 2026 to present', 'ClaimMind', 'Backend Engineer'],
+      ['2026 to present', 'Gaussian', 'Founding Engineer'],
+      ['Feb 2024 to Aug 2026, 2 years 7 months', 'PT Kalbe Farma Tbk', 'Software Engineer']
     ]
 
     expect(entries).toHaveLength(expected.length)
@@ -125,7 +122,71 @@ describe('the content of each section', () => {
 
       expect(within(entry).getByText(when)).toBeVisible()
       expect(name.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(entry).not.toHaveTextContent(/part-time/i)
     })
+  })
+
+  it('puts several roles at one company on a timeline, newest first', async () => {
+    await renderHome('#work')
+    const kalbe = within(section('Work').getAllByRole('article')[2])
+    const roles = within(kalbe.getByRole('list', { name: 'Roles at PT Kalbe Farma Tbk' }))
+
+    expect(roles.getAllByRole('heading').map(heading => heading.textContent)).toEqual([
+      'Software Engineer',
+      'Software Engineer, internship'
+    ])
+    expect(roles.getByText('Jun 2025 to Aug 2026')).toBeVisible()
+    expect(roles.getByText('Feb 2024 to Jun 2025')).toBeVisible()
+  })
+
+  it('shows the breadth of the work at Gaussian in its points, not in tags', async () => {
+    await renderHome('#work')
+    const gaussian = within(section('Work').getAllByRole('article')[1])
+
+    for (const area of [/LLM routing gateway in Rust/, /multi-tenant SaaS/, /billing system/, /Kubernetes.*security/]) {
+      expect(gaussian.getByText(area)).toBeVisible()
+    }
+
+    expect(gaussian.getAllByRole('list')).toHaveLength(1)
+  })
+
+  // What was built may be told; how security work is done, and what it found, not.
+  it.each(['#work', '#what-i-do', '#skills'])('keeps internal details out of %s', async hash => {
+    await renderHome(hash)
+    expect(document.querySelector('.section-body')).not.toHaveTextContent(
+      /PII|hashed|compliance gap|findings|runbook|test cases|fail-closed|Snyk|rules of engagement/i
+    )
+  })
+
+  it('names AI-assisted penetration testing', async () => {
+    await renderHome('#what-i-do')
+    expect(section('What I do').getByText(/Penetration testing with AI agents/)).toBeVisible()
+  })
+
+  it('leads with each award, then what it was for', async () => {
+    await renderHome('#education')
+    const education = section('Education')
+
+    const expected = [
+      ['Summa Cum Laude', 'GPA 3.94 / 4.00'],
+      ['Best Paper Award', 'Big Data Capabilities for Hospital: A Systematic Literature Review'],
+      ['Thesis', 'Development of Homecare Website by Nurses or Midwives as Caregiver Partners using Scrum Method']
+    ]
+
+    expect(education.getAllByRole('heading', { level: 4 }).map(h => h.textContent)).toEqual(
+      expected.map(([name]) => name)
+    )
+
+    for (const [name, title] of expected) {
+      expect(education.getByRole('heading', { name }).nextElementSibling).toHaveTextContent(title)
+    }
+
+    expect(education.queryByText(/Dino Park/)).toBeNull()
+  })
+
+  it('names the major focus', async () => {
+    await renderHome('#education')
+    expect(section('Education').getByText(/Digital Creative Technology.*full-stack software engineering/)).toBeVisible()
   })
 
   it('backs the four What I do areas with evidence', async () => {
@@ -169,7 +230,42 @@ describe('the content of each section', () => {
     const edu = section('Education')
 
     expect(edu.getByRole('heading', { name: 'BINUS University' })).toBeVisible()
-    expect(edu.getByText(/Summa cum laude, GPA 3.94 \/ 4.00/)).toBeVisible()
+    expect(edu.getByText('GPA 3.94 / 4.00')).toBeVisible()
+  })
+
+  it('shows each company by its logo, for either theme', async () => {
+    await renderHome('#work')
+
+    const logos = section('Work')
+      .getAllByRole('article')
+      .map(entry => [...entry.querySelectorAll('img')].map(img => img.getAttribute('src')))
+
+    expect(logos).toEqual(
+      ['claimmind', 'gaussian', 'kalbe'].map(name => [
+        `/images/companies/${name}-dark.webp`,
+        `/images/companies/${name}-light.webp`
+      ])
+    )
+  })
+
+  it('shows the student club by its logo alone', async () => {
+    await renderHome('#organisation')
+    const images = [...section('Organisation').getByRole('article').querySelectorAll('img')]
+
+    expect(images.map(img => img.getAttribute('src'))).toEqual([
+      '/images/companies/gdsc-dark.webp',
+      '/images/companies/gdsc-light.webp'
+    ])
+  })
+
+  it.each([
+    ['#about', 'About', /in front of the Google sign/, 'Visiting Google’s office'],
+    ['#education', 'Education', /BINUS building/, 'BINUS University']
+  ])('illustrates %s with a described and captioned picture', async (hash, name, alt, caption) => {
+    await renderHome(hash)
+    const figure = section(name).getByRole('figure', { name: caption })
+
+    expect(within(figure).getByRole('img', { name: alt })).toBeVisible()
   })
 
   it.each(PLANET_ORDER.map((name, i) => [name, String(i + 1)]))(
@@ -179,7 +275,7 @@ describe('the content of each section', () => {
 
       await userEvent.keyboard(key)
       expect(container.textContent).not.toMatch(
-        /Weeknd|Weekend|Best Paper|case stud|Ventures|Proof|Stealth|Meridian|ChironDB|Jakarta|spell|wizard/i
+        /Weeknd|Weekend|case stud|Ventures|Proof|Stealth|Meridian|ChironDB|Jakarta|spell|wizard/i
       )
     }
   )
@@ -499,6 +595,36 @@ describe('on a phone', () => {
     await renderHome()
     expect(planets().map(b => b.textContent)).toEqual(PLANET_ORDER)
     expect(screen.getAllByRole('link', { name: 'GitHub' })[0]).toBeVisible()
+  })
+
+  it('centres the planets between the name and the dock', async () => {
+    onPhone()
+    const measure = Element.prototype.getBoundingClientRect
+
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.matches('.system-space') ? new DOMRect(0, 100, 800, 200) : measure.call(this)
+    })
+    await renderHome()
+    const played = vi.fn((e: Event) => e.preventDefault())
+
+    screen.getByRole('link', { name: /behind the Sun/ }).addEventListener('click', played)
+    await waitFor(() => {
+      fireEvent.click(document.querySelector('.system > *')!, { clientX: 400, clientY: 200 })
+      expect(played).toHaveBeenCalled() // the Sun is there
+    })
+  })
+
+  // Anything that comes or goes would resize the planets' space mid-flight.
+  it('keeps the page behind an open section as it was', async () => {
+    onPhone()
+    await renderHome()
+    const link = screen.getByRole('link', { name: /behind the Sun/ })
+
+    await userEvent.click(planets()[5])
+    expect(dialog()).not.toBeNull()
+    expect(link).toBeInTheDocument()
   })
 
   it('opens a section as a named modal dialog', async () => {

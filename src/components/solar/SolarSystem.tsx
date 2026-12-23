@@ -16,6 +16,7 @@ interface Props {
   onHover: (index: number | null) => void
   onPlay: () => void
   sunLabel?: RefObject<HTMLElement | null>
+  space?: RefObject<HTMLElement | null> // what is left free of other things
 }
 
 const MAX_REBUILDS = 3 // of a scene that lost WebGL, before settling for less
@@ -26,7 +27,7 @@ const DESCRIPTION =
   'Solar system: six planets, Mercury to Saturn, orbit the Sun; each planet opens a section of the portfolio'
 
 export default function SolarSystem(props: Props) {
-  const { scene, labels, section, preview, onOpen, onHover, onPlay, sunLabel } = props
+  const { scene, labels, section, preview, onOpen, onHover, onPlay, sunLabel, space } = props
   const mountRef = useRef<HTMLDivElement>(null)
   const captionRef = useRef<HTMLParagraphElement>(null)
   const [view, setView] = useState<SolarSystemView | null>(null)
@@ -55,7 +56,8 @@ export default function SolarSystem(props: Props) {
       onOpen: id => handlers.current.onOpen(id),
       onHover: index => handlers.current.onHover(index),
       onPlay: () => handlers.current.onPlay(),
-      sunLabel: sunLabel?.current
+      sunLabel: sunLabel?.current,
+      space: space?.current
     }
 
     const start = async () => {
@@ -96,7 +98,7 @@ export default function SolarSystem(props: Props) {
       setView(null)
       options.onHover(null)
     }
-  }, [flat, labels, sunLabel, attempt])
+  }, [flat, labels, sunLabel, space, attempt])
 
   // Losing WebGL is often temporary, so the fallback is not for good.
   useEffect(() => {
