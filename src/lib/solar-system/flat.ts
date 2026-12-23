@@ -4,7 +4,9 @@ import {
   createOrbitPace,
   isStill,
   orbitAngles,
+  placeSunLabel,
   runWhileVisible,
+  SUN,
   trackPointer,
   type SolarSystemOptions,
   type SolarSystemView,
@@ -47,7 +49,8 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
 
   const angles = orbitAngles
   const spots: Spot[] = PLANETS.map(() => ({ x: 0, y: 0, radius: 0 }))
-  const pointer = trackPointer(options, spots)
+  const sunSpot: Spot = { x: 0, y: 0, radius: 0 }
+  const pointer = trackPointer(options, spots, sunSpot)
   const placeLabels = createLabelLayer(labels)
   const wide = labels.length > 0 // the hero text sits beside the system
   let width = 0
@@ -90,8 +93,11 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
   layout()
 
   const stop = runWhileVisible(mount, dt => {
+    // Out of reach while a section is open.
+    Object.assign(sunSpot, center, { radius: width && open < 0 ? 24 : 0 })
     pointer.update()
     if (!width) return // nothing has a place yet, labels included
+    placeSunLabel(options.sunLabel, sunSpot)
     const still = isStill()
     const pace = orbitPace(highlighted !== null || pointer.isNear(), dt)
 
@@ -115,6 +121,7 @@ export function createFlatSystem(options: SolarSystemOptions): SolarSystemView {
     highlight(index) {
       highlighted = index
       rings.forEach((ring, i) => ring.toggleAttribute('data-lit', i === index))
+      sun.toggleAttribute('data-lit', index === SUN)
     },
     dispose() {
       stop()

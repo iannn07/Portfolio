@@ -11,7 +11,9 @@ import {
   easing,
   isStill,
   orbitAngles,
+  placeSunLabel,
   runWhileVisible,
+  SUN,
   trackPointer,
   type SolarSystemOptions,
   type SolarSystemView,
@@ -20,11 +22,14 @@ import {
 
 const FOV = 46
 const HOME_DIRECTION = new THREE.Vector3(0, 11, 12.5)
+const PHONE_DIRECTION = new THREE.Vector3(0, 15, 8.5)
 const SIDE_RIM = 10.7 // the outermost orbit plus Saturn's ring
 const ORBIT_RIM = 9.2 // the same, without the ring's width
 const MAX_PIXEL_RATIO = 1.5
 const MAX_HOME_SCALE = 10 // far enough for a tall, narrow window
 const STARS = 1600
+const SUN_SIZE = 0.75
+const GLOW_SIZE = 6
 
 const THEMES = {
   dark: {
@@ -181,7 +186,7 @@ export function createSolarScene(
   const sun = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ transparent: true }))
 
   sun.renderOrder = -1
-  sun.scale.setScalar(0.75)
+  sun.scale.setScalar(SUN_SIZE)
 
   const glow = new THREE.Sprite(
     new THREE.SpriteMaterial({
@@ -192,7 +197,7 @@ export function createSolarScene(
   )
 
   glow.renderOrder = -2
-  glow.scale.setScalar(6)
+  glow.scale.setScalar(GLOW_SIZE)
   scene.add(stars, sun, glow)
   scene.add(new THREE.AmbientLight(0xffffff, 0.55))
   scene.add(new THREE.PointLight(0xfff0dc, 5, 0, 0)) // sunlight, no falloff
@@ -214,6 +219,11 @@ export function createSolarScene(
     })
 
   const orbitGeometry = createOrbitGeometry()
+
+  const wide = labels.length > 0 // the hero text sits beside the system
+
+  // Phones look from higher up, to fill their upright frame.
+  const direction = wide ? HOME_DIRECTION : PHONE_DIRECTION
 
   const bodies = PLANETS.map((planet, i) => {
     const orbit = new THREE.Line(orbitGeometry, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.16 }))
@@ -284,8 +294,7 @@ export function createSolarScene(
   applyTheme()
 
   // ── Framing ────────────────────────────────────────────────────────────
-  const wide = labels.length > 0 // the hero text sits beside the system
-  const home = { position: HOME_DIRECTION.clone(), view: { x: 0, y: 0 } }
+  const home = { position: direction.clone(), view: { x: 0, y: 0 } }
   let width = 0 // until the first measurement
   let height = 0
   let open = -1
@@ -317,11 +326,11 @@ export function createSolarScene(
   const fitHome = () => {
     const margin = wide ? 24 : 10
     const top = wide ? 68 : 8 // clear of the top bar
-    const bottom = height - (wide ? 80 : 8) // clear of the hint
+    const bottom = height - (wide ? 104 : 8) // clear of the hints
     const offsetX = wide ? -width * 0.16 : 0
 
     for (let scale = 0.5; scale < MAX_HOME_SCALE; scale += 0.02) {
-      const position = HOME_DIRECTION.clone().multiplyScalar(scale)
+      const position = direction.clone().multiplyScalar(scale)
       const sides = boxOf(SIDE_RIM, position, offsetX)
       const orbit = boxOf(ORBIT_RIM, position, offsetX)
 
@@ -453,7 +462,9 @@ export function createSolarScene(
 
   // ── Frames ─────────────────────────────────────────────────────────────
   const spots: Spot[] = PLANETS.map(() => ({ x: -999, y: -999, radius: 0 }))
-  const pointer = trackPointer(options, spots)
+  const sunSpot: Spot = { x: -999, y: -999, radius: 0 }
+  const pointer = trackPointer(options, spots, sunSpot)
+  let sunGrowth = 1 // eases up while highlighted
   const placeLabels = createLabelLayer(labels)
   const projected = new THREE.Vector3()
   const halfFov = Math.tan(THREE.MathUtils.degToRad(FOV) / 2)
@@ -484,6 +495,13 @@ export function createSolarScene(
       orbit.material.opacity += (opacity - orbit.material.opacity) * easing(8, dt)
     })
 
+    // The intro grows the Sun by itself.
+    if (!skipIntro) {
+      sunGrowth += ((highlighted === SUN ? 1.18 : 1) - sunGrowth) * easing(10, dt)
+      sun.scale.setScalar(SUN_SIZE * sunGrowth)
+      glow.scale.setScalar(GLOW_SIZE * (1 + (sunGrowth - 1) * 1.8))
+    }
+
     if (!still) {
       stars.rotation.y += dt * 0.004
       stars.material.uniforms.uTime.value = now / 1000
@@ -502,6 +520,13 @@ export function createSolarScene(
       spots[i].y = inFront ? (-projected.y * 0.5 + 0.5) * height : -999
       spots[i].radius = ((size * growth) / distance) * (height / 2 / halfFov)
     })
+    projected.set(0, 0, 0).project(camera)
+    sunSpot.x = (projected.x * 0.5 + 0.5) * width
+    sunSpot.y = (-projected.y * 0.5 + 0.5) * height
+
+    // Out of reach while a section is open: up close, it fills half the view.
+    sunSpot.radius = open < 0 ? ((SUN_SIZE * sunGrowth) / camera.position.length()) * (height / 2 / halfFov) : 0
+    placeSunLabel(options.sunLabel, sunSpot)
     if (!skipIntro) pointer.update()
     placeLabels(spots, width, height, dt)
 

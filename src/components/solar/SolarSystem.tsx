@@ -14,6 +14,8 @@ interface Props {
   preview: number | null
   onOpen: (id: SectionId) => void
   onHover: (index: number | null) => void
+  onPlay: () => void
+  sunLabel?: RefObject<HTMLElement | null>
 }
 
 const MAX_REBUILDS = 3 // of a scene that lost WebGL, before settling for less
@@ -24,7 +26,7 @@ const DESCRIPTION =
   'Solar system: six planets, Mercury to Saturn, orbit the Sun; each planet opens a section of the portfolio'
 
 export default function SolarSystem(props: Props) {
-  const { scene, labels, section, preview, onOpen, onHover } = props
+  const { scene, labels, section, preview, onOpen, onHover, onPlay, sunLabel } = props
   const mountRef = useRef<HTMLDivElement>(null)
   const captionRef = useRef<HTMLParagraphElement>(null)
   const [view, setView] = useState<SolarSystemView | null>(null)
@@ -36,11 +38,11 @@ export default function SolarSystem(props: Props) {
 
   // Read through a ref, so that new handlers never rebuild the system. They can
   // be new on every render: production builds inline functions into components.
-  const handlers = useRef({ onOpen, onHover })
+  const handlers = useRef({ onOpen, onHover, onPlay })
 
   useEffect(() => {
-    handlers.current = { onOpen, onHover }
-  }, [onOpen, onHover])
+    handlers.current = { onOpen, onHover, onPlay }
+  }, [onOpen, onHover, onPlay])
 
   useEffect(() => {
     let created: SolarSystemView | undefined
@@ -51,7 +53,9 @@ export default function SolarSystem(props: Props) {
       mount: mountRef.current!,
       labels: labels?.current.filter(label => label !== null) ?? [],
       onOpen: id => handlers.current.onOpen(id),
-      onHover: index => handlers.current.onHover(index)
+      onHover: index => handlers.current.onHover(index),
+      onPlay: () => handlers.current.onPlay(),
+      sunLabel: sunLabel?.current
     }
 
     const start = async () => {
@@ -92,7 +96,7 @@ export default function SolarSystem(props: Props) {
       setView(null)
       options.onHover(null)
     }
-  }, [flat, labels, attempt])
+  }, [flat, labels, sunLabel, attempt])
 
   // Losing WebGL is often temporary, so the fallback is not for good.
   useEffect(() => {

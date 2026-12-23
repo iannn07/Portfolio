@@ -97,27 +97,202 @@
   pointer-events: none;
 }
 
-.hint {
+.hints {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 14px;
   z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
   transform: translateX(-50%);
-  padding: 6px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--void) 60%, transparent);
   font-size: 14px;
   color: var(--secondary);
   white-space: nowrap;
   pointer-events: none;
 }
-.hint kbd {
+.hint {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--void) 60%, transparent);
+}
+.hint kbd,
+.sun-hint kbd {
   padding: 1px 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
   font: 14px var(--mono);
   color: var(--primary);
+}
+/* The game behind the Sun: a whisper, but one that everybody can find. */
+.sun-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--secondary);
+  pointer-events: auto;
+  transition:
+    color 0.15s,
+    opacity 0.4s;
+}
+.sun-hint:hover {
+  color: var(--primary);
+}
+.sun-hint b {
+  font-weight: 500;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sun-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.sun-label[data-on] {
+  opacity: 1;
+}
+
+/* ── Guide: what the planets are for ──────────────────────────────────────── */
+.guide {
+  position: absolute;
+  top: 76px;
+  left: clamp(20px, 4vw, 48px);
+  z-index: 4;
+  width: 336px;
+  padding: 20px 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  animation: guide-in 0.35s 0.3s ease-out backwards;
+}
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.guide > p {
+  padding: 0 8px;
+  font-size: 15px;
+  color: var(--secondary);
+}
+.guide > p:first-child {
+  margin-bottom: 6px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 26px;
+  line-height: 1.1;
+  color: var(--primary);
+  text-wrap: balance;
+}
+.guide ul {
+  margin: 12px 0;
+}
+.guide li button {
+  display: grid;
+  grid-template-columns: 28px 4.6em 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--muted);
+  transition:
+    background-color 0.15s,
+    scale 0.12s;
+}
+.guide li button:hover,
+.guide li button:focus-visible {
+  background: var(--elevated);
+}
+.guide li button:active {
+  scale: 0.98;
+}
+.guide li b {
+  font-weight: 500;
+  color: var(--primary);
+}
+.guide > .btn {
+  margin-left: 8px;
+}
+.hero[data-guide] .hint {
+  display: none; /* the guide says it better */
+}
+.hero[data-guide] .guide kbd,
+.guide kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 14px var(--mono);
+  color: var(--secondary);
+}
+.planet-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.planet-disc i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.planet-disc .sun-disc {
+  background: radial-gradient(circle, #fff6d6 30%, #ffc94a);
+  box-shadow: 0 0 12px rgb(255 200 80 / 0.7);
+}
+.planet-disc[data-ring] i {
+  width: 17px;
+  height: 17px;
+}
+.planet-disc[data-ring]::after {
+  content: '';
+  position: absolute;
+  inset: 36% -4%;
+  border: 2px solid #d9c48f;
+  border-radius: 50%;
+  rotate: -18deg;
+  clip-path: polygon(0 0, 22% 0, 22% 45%, 78% 45%, 78% 0, 100% 0, 100% 100%, 0 100%);
+}
+@media (min-width: 960px) and (max-height: 800px) {
+  /* Two columns, to stay clear of the name below. */
+  .guide {
+    width: 470px;
+  }
+  .guide ul {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 8px 0;
+  }
+  .guide li button {
+    grid-template-columns: 28px 1fr auto;
+    gap: 8px;
+  }
+  .guide li button > span:not(.planet-disc) {
+    display: none;
+  }
 }
 
 /* The planet's own name rises as the camera lands. */
@@ -237,7 +412,7 @@
   visibility: hidden;
 }
 .planet-labels,
-.hint,
+.hints,
 .planet-grid,
 .phone-links,
 .hero-text p {
@@ -246,7 +421,7 @@
 .hero-text p {
   transition-delay: 0.5s;
 }
-[data-intro] :is(.planet-labels, .hint, .planet-grid, .phone-links) {
+[data-intro] :is(.guide, .planet-labels, .hints, .sun-hint, .planet-grid, .phone-links) {
   opacity: 0;
   visibility: hidden;
 }
@@ -333,6 +508,9 @@
   height: 24px;
   background: radial-gradient(circle, #fff6d6, #ffc94a);
   box-shadow: 0 0 24px rgb(255 200 80 / 0.5);
+}
+.flat-sun[data-lit] {
+  box-shadow: 0 0 44px rgb(255 200 80 / 0.9);
 }
 .flat-orbit {
   border: 1px solid var(--border);
@@ -620,28 +798,108 @@ body:has(.sheet) {
     position: absolute;
     inset: 0;
   }
+  .hero-text p {
+    margin-top: 8px;
+    font-size: clamp(14px, 4.2vw, 17px);
+    white-space: nowrap;
+  }
+  /* The dock: the same planets, close enough to tap. */
   .planet-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px;
+    background: var(--surface);
   }
-  .planet-grid i {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
+  .planet-grid button {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    min-height: 74px;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--primary);
+    transition:
+      background-color 0.15s,
+      scale 0.12s;
+  }
+  .planet-grid button:active {
+    scale: 0.96;
+    background: var(--elevated);
+  }
+  .planet-grid .planet-disc {
+    width: 36px;
+    height: 36px;
+  }
+  .planet-grid .planet-disc i {
+    width: 30px;
+    height: 30px;
+  }
+  .planet-grid .planet-disc[data-ring] i {
+    width: 22px;
+    height: 22px;
+  }
+  .sun-hint {
+    justify-content: center;
+    padding: 0;
+    font-size: 14px;
+    white-space: nowrap;
   }
   .phone-links {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 20px;
-    margin-top: 6px;
+    justify-content: space-between;
+    padding: 0 6px;
   }
   .phone-links a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    font-size: 15px;
     color: var(--secondary);
+  }
+  .dock {
+    position: relative;
+  }
+  /* A bubble over the system, pointing down at the dock. */
+  .guide {
+    top: auto;
+    bottom: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 12px;
+    width: auto;
+    padding: 14px 14px 14px 10px;
+    border-radius: 16px;
+  }
+  .guide > p:first-child {
+    margin: 0;
+    font-size: 20px;
+  }
+  .guide > p {
+    grid-column: 1;
+    font-size: 14px;
+  }
+  .guide > .btn {
+    grid-area: 1 / 2 / span 2;
+    margin: 0;
+  }
+  .guide::after {
+    content: '';
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    border: solid var(--border);
+    border-width: 0 1px 1px 0;
+    background: var(--surface);
+    rotate: 45deg;
   }
   .credit {
     position: static;
@@ -680,4 +938,52 @@ body:has(.sheet) {
 .not-found p {
   margin-bottom: 12px;
   color: var(--secondary);
+}
+
+@media (max-width: 959px) and (max-height: 700px) {
+  /* Short phones: the system gets every pixel that the rest can spare. */
+  .hero-text {
+    margin-top: 2px;
+  }
+  .hero-text h1 {
+    font-size: 34px;
+  }
+  .planet-grid button {
+    min-height: 60px;
+    gap: 0;
+  }
+}
+
+@media (min-width: 960px) and (max-width: 1240px) {
+  /* Small laptops: leave the planets in view. */
+  .guide {
+    width: 316px;
+  }
+}
+@media (min-width: 960px) and (max-width: 1240px) and (max-height: 800px) {
+  .guide li button {
+    gap: 6px;
+    padding: 0 4px;
+  }
+  .guide kbd {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) and (max-height: 640px) {
+  /* Very short: three columns, still clear of the name. */
+  .guide {
+    top: 64px;
+    width: 500px;
+    padding: 14px 12px;
+  }
+  .guide ul {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .guide li button {
+    min-height: 36px;
+  }
+  .guide kbd {
+    display: none;
+  }
 }

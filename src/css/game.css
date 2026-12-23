@@ -1,0 +1,392 @@
+/* The game. Space is dark in both themes, so it brings its own colours. */
+.game {
+  --void: #020206;
+  --surface: #0b0c12;
+  --elevated: #14161f;
+  --border: #2a2d3a;
+  --primary: #ffffff;
+  --secondary: #b9bcc8;
+  --muted: #8f93a3;
+  --focus: #e8d09a;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--void);
+  color: var(--primary);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.game-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.game-stage canvas {
+  display: block;
+}
+.game-stage[data-playing] {
+  cursor: none;
+}
+
+/* ── While flying ─────────────────────────────────────────────────────────── */
+.hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.hud-score {
+  display: grid;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px #000;
+}
+.hud-score b {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--primary);
+}
+.hud-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.hud-lives {
+  display: flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+.hud-lives svg {
+  width: 20px;
+  height: 20px;
+  fill: var(--focus);
+  transition:
+    opacity 0.3s,
+    scale 0.3s;
+}
+.hud-lives svg[data-lost] {
+  opacity: 0.22;
+  scale: 0.8;
+}
+.hud-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--secondary);
+  pointer-events: auto;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    scale 0.12s;
+}
+.hud-button:hover {
+  color: var(--primary);
+  background: rgb(255 255 255 / 0.08);
+}
+.hud-button:active {
+  scale: 0.96;
+}
+.hud-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.boss-bar {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top)) + 6px);
+  left: 50%;
+  width: min(38vw, 420px);
+  transform: translateX(-50%);
+  font-size: 14px;
+  text-align: center;
+  color: var(--secondary);
+  pointer-events: none;
+}
+.boss-bar > div {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.14);
+}
+.boss-bar i {
+  display: block;
+  height: 100%;
+  background: #ff6a4d;
+  transform-origin: left;
+  transition: transform 0.15s ease-out;
+}
+
+.game-banner {
+  position: absolute;
+  top: 34%;
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 0 24px #000;
+  animation: banner 2.4s ease-out forwards;
+}
+.game-banner b {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(44px, 8vw, 88px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.game-banner span {
+  font-size: 17px;
+  color: var(--secondary);
+}
+.game-banner[data-alarm] b {
+  color: #ff8a70;
+}
+@keyframes banner {
+  0% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  14%,
+  72% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+.game-popups {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.game-popups span {
+  position: absolute;
+  font-size: 14px;
+  font-weight: 600;
+  color: #a9e6ff;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  text-shadow: 0 0 8px #000;
+  animation: popup 0.9s ease-out forwards;
+}
+@keyframes popup {
+  to {
+    opacity: 0;
+    translate: 0 -34px;
+  }
+}
+
+/* ── Between flights ──────────────────────────────────────────────────────── */
+.game-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 16px;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: rgb(8 9 14 / 0.86);
+  backdrop-filter: blur(12px);
+  transform: translate(-50%, -50%);
+  animation: card-in 0.3s ease-out;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+.game-card h1 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(40px, 8vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.game-card p {
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.game-card dl {
+  display: grid;
+  gap: 8px;
+  font-size: 15px;
+}
+.game-card dl > div {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  gap: 12px;
+}
+.game-card dt {
+  color: var(--muted);
+}
+.game-card dd span {
+  white-space: nowrap;
+}
+.game-card kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: 14px var(--mono);
+}
+.game-score {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.game-score b {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--primary);
+}
+.game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.game-card .game-credit {
+  font-size: 14px;
+  color: var(--muted);
+}
+.game-credit a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn-main {
+  border-color: transparent;
+  background: var(--focus);
+  color: #17130a;
+}
+.btn-main:hover {
+  border-color: transparent;
+  background: #f3dfb2;
+}
+.btn-main:disabled {
+  opacity: 0.55;
+}
+
+[data-for='touch'] {
+  display: none !important;
+}
+@media (pointer: coarse) {
+  [data-for='touch'] {
+    display: grid !important;
+  }
+  [data-for='mouse'] {
+    display: none !important;
+  }
+}
+@media (max-width: 720px) {
+  /* One row on top, and a thin strip for the boss under it. */
+  .hud {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(6px, env(safe-area-inset-right));
+    align-items: center;
+  }
+  .hud-score b {
+    font-size: 24px;
+  }
+  .hud-score span {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .hud-score span + span {
+    display: none; /* the best score waits on the card */
+  }
+  .hud-side {
+    gap: 0;
+  }
+  .hud-lives {
+    margin-right: 4px;
+  }
+  .hud-lives svg {
+    width: 18px;
+    height: 18px;
+  }
+  .boss-bar {
+    top: calc(max(6px, env(safe-area-inset-top)) + 56px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% - 32px);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .boss-bar > div {
+    flex: 1;
+    height: 4px;
+    margin: 0;
+  }
+  .game-card {
+    gap: 14px;
+    padding: 24px 20px 20px;
+  }
+  .game-card dl > div {
+    grid-template-columns: 5.5em minmax(0, 1fr);
+  }
+  .game-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 48px;
+  }
+}
+@media (max-height: 480px) {
+  /* A phone on its side: the essentials. The credit stays, as its licence asks. */
+  .game-card {
+    gap: 10px;
+    width: min(560px, calc(100% - 32px));
+    padding: 16px 20px;
+  }
+  .game-card dl {
+    display: none;
+  }
+  .game-actions .btn {
+    flex: 0 1 auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-card,
+  .game-popups span {
+    animation: none;
+  }
+  .game-banner {
+    animation-name: banner-still;
+  }
+  @keyframes banner-still {
+    0%,
+    90% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

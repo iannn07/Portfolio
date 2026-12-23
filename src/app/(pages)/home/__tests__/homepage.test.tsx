@@ -17,6 +17,7 @@ const renderHome = async (hash = '') => {
 const section = (name: string) => within(screen.getByRole('complementary', { name }))
 
 beforeEach(() => {
+  localStorage.clear()
   vi.stubEnv('GITHUB_URL', 'https://github.example/me')
   vi.stubEnv('LINKEDIN_URL', 'https://linkedin.example/me')
   vi.stubEnv('EMAIL', 'me@mail.example')
@@ -392,8 +393,106 @@ describe('moving between sections', () => {
   })
 })
 
+describe('the guide', () => {
+  const guide = () => screen.queryByRole('dialog', { name: 'This solar system is my portfolio' })
+  const row = (name: RegExp) => within(guide()!).getByRole('button', { name })
+
+  it('explains the planets on the first visit, without taking the focus', async () => {
+    await renderHome()
+    expect(guide()).toBeVisible()
+    expect(document.activeElement).toBe(document.body)
+    PLANET_ORDER.forEach(name => expect(row(new RegExp(name))).toBeVisible())
+  })
+
+  it('opens a section from its row, and is done then', async () => {
+    await renderHome()
+    await userEvent.click(row(/Venus.*Work/))
+    expect(panel()).toHaveAccessibleName('Work')
+    expect(guide()).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(guide()).toBeNull()
+  })
+
+  it('points out the planet of the row under the pointer', async () => {
+    await renderHome()
+    await userEvent.hover(row(/Venus.*Work/))
+    expect(screen.getByText('ClaimMind, Gaussian, Kalbe Farma')).toBeVisible()
+  })
+
+  it.each([
+    ['its button', () => userEvent.click(screen.getByRole('button', { name: 'Got it' }))],
+    ['Esc', () => userEvent.keyboard('{Escape}')]
+  ])('closes with %s, stays away on the next visit, and can be called back', async (_, close) => {
+    const { unmount } = await renderHome()
+
+    await close()
+    expect(guide()).toBeNull()
+    unmount()
+    await renderHome()
+    expect(guide()).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Guide' }))
+    expect(guide()).toBeVisible()
+  })
+
+  it('lets go of the planet it pointed out when it closes', async () => {
+    await renderHome()
+    await userEvent.hover(row(/Venus.*Work/))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByText('ClaimMind, Gaussian, Kalbe Farma')).toBeNull()
+  })
+
+  it('hands the keyboard back to the Guide button', async () => {
+    await renderHome()
+    row(/Mars.*Skills/).focus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Guide' })).toHaveFocus()
+  })
+
+  it('greets phone visitors too', async () => {
+    onPhone()
+    await renderHome()
+    expect(guide()).toBeVisible()
+  })
+})
+
+describe('the game behind the Sun', () => {
+  const invitation = () => screen.getByRole('link', { name: /behind the Sun/ })
+
+  it('is announced by a link that anyone can reach', async () => {
+    await renderHome()
+    expect(invitation()).toBeVisible()
+    expect(invitation()).toHaveAttribute('href', '/play')
+    expect(invitation()).toHaveTextContent('Press 0')
+  })
+
+  it('opens with key 0, but not while a section is open', async () => {
+    await renderHome()
+    const opened = vi.fn((e: Event) => e.preventDefault())
+
+    invitation().addEventListener('click', opened)
+    await userEvent.keyboard('0')
+    expect(opened).toHaveBeenCalledOnce()
+    await userEvent.keyboard('20')
+    expect(opened).toHaveBeenCalledOnce()
+  })
+
+  it('stays announced after the visitor has opened a section', async () => {
+    await renderHome()
+    await userEvent.keyboard('1{Escape}')
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(invitation()).toBeVisible()
+  })
+
+  it('is announced on phones too', async () => {
+    onPhone()
+    await renderHome()
+    expect(invitation()).toHaveAttribute('href', '/play')
+  })
+})
+
 describe('on a phone', () => {
-  const dialog = () => screen.queryByRole('dialog')
+  const dialog = () => screen.queryByRole('dialog', { name: 'Education' })
 
   it('offers a button per section and the contact links', async () => {
     onPhone()

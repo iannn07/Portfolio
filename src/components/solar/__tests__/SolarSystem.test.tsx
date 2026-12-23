@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PLANETS } from '@/constants/solarSystem'
 import { createSolarScene } from '@/lib/solar-system/scene'
+import { SUN } from '@/lib/solar-system/view'
 import SolarSystem from '../SolarSystem'
 
 // The scene needs WebGL, which jsdom lacks. Tests of the CSS system skip it.
@@ -15,6 +16,7 @@ const system = (
   handlers: {
     onOpen: (id: string) => void
     onHover: (index: number | null) => void
+    onPlay: () => void
   },
   scene = false
 ) => (
@@ -32,7 +34,7 @@ const planetAt = async (index: number) => {
   return planet.style.transform.match(/[\d.]+/g)!.map(Number)
 }
 
-const handlers = () => ({ onOpen: vi.fn(), onHover: vi.fn() })
+const handlers = () => ({ onOpen: vi.fn(), onHover: vi.fn(), onPlay: vi.fn() })
 
 beforeEach(() => {
   // jsdom measures nothing; the system needs a size before it places planets.
@@ -89,6 +91,38 @@ describe('pointing at a planet', () => {
     await waitFor(() => expect(seen.onHover).toHaveBeenCalledWith(5), {
       timeout: 200
     })
+  })
+})
+
+describe('the Sun', () => {
+  // The CSS system puts it in the middle of the 800 by 600 mount.
+  const sun = { clientX: 400, clientY: 300 }
+
+  it('can be pointed at and pressed', async () => {
+    const seen = handlers()
+
+    render(system(seen))
+    await waitFor(() => expect(drawing()).not.toBeNull())
+    await planetAt(0)
+    fireEvent.pointerMove(drawing()!, { ...sun, pointerType: 'mouse' })
+    await waitFor(() => expect(seen.onHover).toHaveBeenLastCalledWith(SUN))
+    fireEvent.click(drawing()!, sun)
+    expect(seen.onPlay).toHaveBeenCalledOnce()
+    expect(seen.onOpen).not.toHaveBeenCalled()
+  })
+
+  it('is out of reach while a section is open', async () => {
+    const seen = handlers()
+
+    render(
+      <div>
+        <SolarSystem scene={false} section='work' preview={null} {...seen} />
+      </div>
+    )
+    await waitFor(() => expect(drawing()).not.toBeNull())
+    await planetAt(0)
+    fireEvent.click(drawing()!, sun)
+    expect(seen.onPlay).not.toHaveBeenCalled()
   })
 })
 

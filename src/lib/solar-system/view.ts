@@ -7,7 +7,7 @@ export interface SolarSystemView {
   /** Fly to a section's planet, or home with null. Interrupts a flight. */
   fly: (id: SectionId | null) => void
 
-  /** Point out the planet being previewed. */
+  /** Point out the planet being previewed, or the SUN. */
   highlight: (index: number | null) => void
 }
 
@@ -18,7 +18,16 @@ export interface SolarSystemOptions {
   labels: HTMLElement[]
   onOpen: (id: SectionId) => void
   onHover: (index: number | null) => void
+
+  /** The Sun was pressed: it hides a game. */
+  onPlay: () => void
+
+  /** Kept under the Sun. */
+  sunLabel?: HTMLElement | null
 }
+
+/** Stands for the Sun wherever a planet's index is expected. */
+export const SUN = -1
 
 /** Where a planet is drawn, in pixels from the mount's top left. */
 export interface Spot {
@@ -92,7 +101,7 @@ export function runWhileVisible(element: HTMLElement, frame: (dt: number, now: n
  * Decides which planet the visitor is pointing at. Listens on the mount's
  * parent, because the labels lie over the mount and would hide the pointer.
  */
-export function trackPointer({ mount, labels, onOpen, onHover }: SolarSystemOptions, spots: Spot[]) {
+export function trackPointer({ mount, labels, onOpen, onHover, onPlay }: SolarSystemOptions, spots: Spot[], sun: Spot) {
   const area = mount.parentElement!
   let pointer: Point | null = null
   let overLabel: number | null = null
@@ -124,6 +133,7 @@ export function trackPointer({ mount, labels, onOpen, onHover }: SolarSystemOpti
   }
 
   const onDisc = (spot: Spot) => spot.radius
+  const sunAt = (p: Point) => (distance(sun, p) < sun.radius ? SUN : null)
 
   // As far as the label, so that moving down to it never drops the preview.
   const aroundIt = (spot: Spot, i: number) => Math.max(hangOf(i, spot.radius) + LABEL_GAP + 6, MIN_REACH)
@@ -145,7 +155,7 @@ export function trackPointer({ mount, labels, onOpen, onHover }: SolarSystemOpti
     // Reading a preview keeps it, whatever planet lies beneath.
     if (overLabel !== null && overLabel === hovered) return hovered
 
-    return planetAt(pointer, onDisc) ?? overLabel ?? planetAt(pointer, aroundIt)
+    return planetAt(pointer, onDisc) ?? overLabel ?? sunAt(pointer) ?? planetAt(pointer, aroundIt)
   }
 
   const onMove = (e: PointerEvent) => {
@@ -163,9 +173,10 @@ export function trackPointer({ mount, labels, onOpen, onHover }: SolarSystemOpti
 
   const onClick = (e: MouseEvent) => {
     const at = locate(e)
-    const index = planetAt(at, onDisc) ?? planetAt(at, aroundIt)
+    const index = planetAt(at, onDisc) ?? sunAt(at) ?? planetAt(at, aroundIt)
 
-    if (index !== null) onOpen(PLANETS[index].id)
+    if (index === SUN) onPlay()
+    else if (index !== null) onOpen(PLANETS[index].id)
   }
 
   area.addEventListener('pointermove', onMove)
@@ -282,6 +293,11 @@ export function createLabelLayer(labels: HTMLElement[]) {
       labels[i].style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translateX(-50%)`
     })
   }
+}
+
+export function placeSunLabel(label: HTMLElement | null | undefined, { x, y, radius }: Spot) {
+  if (label)
+    label.style.transform = `translate(${x.toFixed(1)}px, ${(y + radius + LABEL_GAP).toFixed(1)}px) translateX(-50%)`
 }
 
 /** How far a planet hangs below its centre, Saturn's ring included. */

@@ -2,9 +2,13 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 
+import Link from 'next/link'
+
 import Clock from '@/components/solar/Clock'
 import ContactLinks from '@/components/solar/ContactLinks'
+import Guide from '@/components/solar/Guide'
 import PlanetButton from '@/components/solar/PlanetButton'
+import PlanetDisc from '@/components/solar/PlanetDisc'
 import PlanetName from '@/components/solar/PlanetName'
 import SectionPanel from '@/components/solar/SectionPanel'
 import SolarSystem from '@/components/solar/SolarSystem'
@@ -16,9 +20,20 @@ import { useClientValue, useMediaQuery } from '@/hooks/use-client-value'
 import { useLastInput } from '@/hooks/use-last-input'
 import { useSectionHash } from '@/hooks/use-section-hash'
 import type { SocialLinks } from '@/lib/contact-links'
+import { SUN } from '@/lib/solar-system/view'
 import { hasWebGL, isCapablePhone } from '@/lib/webgl'
 
 const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 }
+
+const GUIDE_SEEN = 'guide-seen'
+
+const isGuideSeen = () => {
+  try {
+    return localStorage.getItem(GUIDE_SEEN) !== null
+  } catch {
+    return false // private windows may refuse storage
+  }
+}
 
 const indexOf = (id: SectionId | null) => PLANETS.findIndex(p => p.id === id)
 
@@ -44,18 +59,47 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
     if (index !== null) setHovered(null)
   }
 
+  // The game behind the Sun. The Sun and key 0 press this link, so there is one
+  // way in, and it is there for keyboards and screen readers too.
+  const playRef = useRef<HTMLAnchorElement>(null)
+  const sunLabel = useRef<HTMLSpanElement>(null)
+  const play = useCallback(() => playRef.current?.click(), [])
+
   const byKeyboard = useLastInput()
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const lastOpen = useRef<SectionId | null>(null)
   const [visited, setVisited] = useState(false) // opened a section on this visit
 
+  // Explains the planets on the first visit; afterwards only when asked.
+  const guideSeen = useClientValue(isGuideSeen)
+  const [guideAsked, setGuideAsked] = useState<boolean | null>(null)
+  const guide = !section && (guideAsked ?? guideSeen === false)
+
+  const guideButton = useRef<HTMLButtonElement>(null)
+
+  const closeGuide = useCallback(() => {
+    setGuideAsked(false)
+
+    // Its rows go without a leave or a blur: let go of what they pointed out,
+    // and do not leave the keyboard nowhere.
+    setFocused(null)
+    if (document.activeElement?.closest('.guide')) guideButton.current?.focus({ preventScroll: true })
+
+    try {
+      localStorage.setItem(GUIDE_SEEN, 'yes')
+    } catch {
+      // It will introduce itself again, then.
+    }
+  }, [])
+
   const open = useCallback(
     (id: SectionId) => {
       setVisited(true)
+      closeGuide()
       setFocused(null)
       openSection(id)
     },
-    [openSection]
+    [openSection, closeGuide]
   )
 
   useEffect(() => {
@@ -76,6 +120,8 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       const numbered = PLANETS[Number(e.key) - 1]
 
       if (numbered) open(numbered.id)
+      if (e.key === '0' && !section) play()
+      if (e.key === 'Escape' && guide) closeGuide()
       if (!section) return
       if (e.key === 'Escape') closeSection()
       if (e.key in STEPS) open(PLANETS.at((indexOf(section) + STEPS[e.key]) % PLANETS.length)!.id)
@@ -84,7 +130,7 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
     window.addEventListener('keydown', onKey)
 
     return () => window.removeEventListener('keydown', onKey)
-  }, [section, open, closeSection])
+  }, [section, open, closeSection, play, guide, closeGuide])
 
   const system = (
     <SolarSystem
@@ -95,7 +141,34 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
       preview={preview}
       onOpen={open}
       onHover={hover}
+      onPlay={play}
+      sunLabel={phone ? undefined : sunLabel}
     />
+  )
+
+  const invitation = !section && (
+    <Link
+      ref={playRef}
+      href='/play'
+      className='sun-hint'
+      onFocus={() => byKeyboard() && focus(SUN)}
+      onBlur={() => focus(null)}
+      onPointerEnter={() => focus(SUN)}
+      onPointerLeave={() => focus(null)}
+    >
+      Something hides behind the Sun.{' '}
+      {phone ? (
+        <b>Take a look</b>
+      ) : (
+        <span>
+          Press <kbd>0</kbd>
+        </span>
+      )}
+    </Link>
+  )
+
+  const guidePopover = ready && guide && (
+    <Guide phone={phone} onOpen={open} onPlay={play} onPoint={focus} onClose={closeGuide} />
   )
 
   // The drawer stays a moment to leave; a modal sheet must go at once.
@@ -106,10 +179,26 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
   const flyingHome = useLingering(section, 900) !== null && !section
 
   return (
-    <div className='hero' data-open={section ? '' : undefined} data-flying-home={flyingHome ? '' : undefined}>
+    <div
+      className='hero'
+      data-open={section ? '' : undefined}
+      data-flying-home={flyingHome ? '' : undefined}
+      data-guide={guide ? '' : undefined}
+    >
       <div className='topbar'>
         <Clock />
         {!phone && <ContactLinks links={links} />}
+        {ready && (
+          <button
+            ref={guideButton}
+            type='button'
+            className='btn'
+            aria-expanded={guide}
+            onClick={() => (guide ? closeGuide() : setGuideAsked(true))}
+          >
+            Guide
+          </button>
+        )}
         <ThemeToggle />
       </div>
       <div className='hero-text'>
@@ -126,26 +215,31 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
         <p>{HERO.role}</p>
       </div>
 
+      {!phone && guidePopover}
+
       {ready && phone && (
         <>
           {system}
-          <div className='planet-grid'>
-            {PLANETS.map((planet, i) => (
-              <button
-                key={planet.id}
-                ref={el => {
-                  buttons.current[i] = el
-                }}
-                type='button'
-                className='btn'
-                aria-label={`Open ${planet.section}: ${planet.teaser}`}
-                onClick={() => open(planet.id)}
-              >
-                <i style={{ background: planet.accent }} aria-hidden='true' />
-                {planet.section}
-              </button>
-            ))}
+          <div className='dock'>
+            {guidePopover}
+            <div className='planet-grid'>
+              {PLANETS.map((planet, i) => (
+                <button
+                  key={planet.id}
+                  ref={el => {
+                    buttons.current[i] = el
+                  }}
+                  type='button'
+                  aria-label={`Open ${planet.section}: ${planet.teaser}`}
+                  onClick={() => open(planet.id)}
+                >
+                  <PlanetDisc planet={planet} />
+                  {planet.section}
+                </button>
+              ))}
+            </div>
           </div>
+          {invitation}
           <div className='phone-links'>
             <ContactLinks links={links} />
           </div>
@@ -171,11 +265,17 @@ export default function HomepageClient({ links }: { links: SocialLinks }) {
           </div>
           {system}
           <PlanetName section={section} />
-          {!section && !visited && (
-            <p className='hint'>
-              Pick a planet, or press <kbd>1</kbd>–<kbd>6</kbd>
-            </p>
-          )}
+          <span ref={sunLabel} className='sun-label' data-on={preview === SUN ? '' : undefined} aria-hidden='true'>
+            Play Out of Orbit
+          </span>
+          <div className='hints'>
+            {!section && !visited && (
+              <p className='hint'>
+                Pick a planet, or press <kbd>1</kbd>–<kbd>6</kbd>
+              </p>
+            )}
+            {invitation}
+          </div>
         </>
       )}
 

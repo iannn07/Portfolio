@@ -33,11 +33,14 @@ Run the newborn gate (`.claude/skills/newborn-gate/SKILL.md`) before every workf
 npm run dev      # Start dev server (localhost:3000)
 npm run build    # Production build
 npm run start    # Serve production build
-npm run lint     # Run ESLint
+npm run lint     # Run ESLint (lint:fix applies fixes)
+npm run format   # Run Prettier (format:check only checks)
 npm run test     # Run Vitest once
 ```
 
-Tests drive the rendered homepage like a visitor (`src/app/(pages)/home/__tests__/`). jsdom has no WebGL, so they run on the CSS fallback; check the 3D scene in a real browser.
+Tests drive the rendered homepage like a visitor (`src/app/(pages)/home/__tests__/`). jsdom has no WebGL, so they run on the CSS fallback; check the 3D scene in a real browser, on a production build (`npm run build && npm run start`): some bugs exist only in minified code.
+
+ESLint and Prettier follow the BJOO Platform repo's rules.
 
 ---
 
@@ -45,14 +48,13 @@ Tests drive the rendered homepage like a visitor (`src/app/(pages)/home/__tests_
 
 ### Routing
 
-`next.config.ts` redirects `/` to `/home`. `src/app/(pages)/home/page.tsx` is a server component that reads the contact links from environment variables and renders two parts:
+`next.config.ts` redirects `/` to `/home`. `src/app/(pages)/home/page.tsx` is a server component that reads the contact links from environment variables and renders `HomepageClient.tsx`: one screen that does not scroll, with the solar system, its labels, the guide and the section panel.
 
-- `HomepageClient.tsx`: the hero, with the solar system, its labels and the section panel
-- `src/components/solar/ReadingPage.tsx`: the same content as one plain page below
+`src/app/(pages)/play/page.tsx` is the game, Out of Orbit. The Sun, key 0 and one link on the homepage open it.
 
 ### Content
 
-All copy lives in `src/contents/portfolio.ts` as typed data. Every fact must trace to the CV. `src/components/solar/SectionBody.tsx` renders each section for both the panel and the page.
+All copy lives in `src/contents/portfolio.ts` as typed data. Every fact must trace to the CV. `src/components/solar/SectionBody.tsx` renders each section in the panel.
 
 ### Planets and sections
 
@@ -70,9 +72,18 @@ The open section lives in the URL hash, owned by `src/hooks/use-section-hash.ts`
 
 `src/lib/intro.ts` decides before first paint whether the intro plays, and tracks its stage on `<html data-intro>`. The timeline is `src/lib/solar-system/intro.ts`. It plays once per session, on the dark theme only.
 
+### The game
+
+`src/lib/game/` holds plain TypeScript, no React:
+
+- `engine.ts`: the rules, seeded and without graphics. `levels.ts` holds the tuning. The tests fly simulated pilots to check the balance.
+- `session.ts`: the loop, controls, pausing, sound and best score. `src/components/game/` only shows what it reports.
+- `view.ts`: three.js. `backdrop.ts` draws everything behind the fight into its own picture, so it can never cover the game.
+- `ship.ts` and `HULL` in `engine.ts` describe the same outline: change them together.
+
 ### Styling
 
-- Homepage styles: `src/css/home.css`
+- Homepage styles: `src/css/home.css`; game styles: `src/css/game.css`
 - Colour tokens for both themes: `src/css/style.css`, switched by `data-theme` on `<html>`
 - Tailwind is used by the shadcn/ui components
 
@@ -86,7 +97,8 @@ The open section lives in the URL hash, owned by `src/hooks/use-section-hash.ts`
 
 - `'use client'` is pushed to leaf components only
 - The phone layout starts below 960px, in both `HomepageClient.tsx` and `home.css`
-- Planet textures are CC BY 4.0: keep the Solar System Scope credit on the page
+- Planet textures are CC BY 4.0: keep the Solar System Scope credit on the homepage and in the game
+- Effects that build something expensive must not depend on a handler's identity: minified builds can make handlers new on every render
 - Path alias `@/` maps to `src/`
 - Branching: direct commits to `main` (solo project)
 
